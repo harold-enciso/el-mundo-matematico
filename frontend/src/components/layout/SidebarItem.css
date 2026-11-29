@@ -34,23 +34,25 @@
     background-color: #ebd5ff;
 }
 
-/* Manejo del ícono */
+/* Convierte íconos blancos (como cursos.svg) a gris oscuro visible en fondo claro */
 .sidebar-imagen {
     width: 20px;
     height: 20px;
     object-fit: contain;
-    opacity: 0.65;
+    opacity: 0.75;
+    filter: brightness(0) saturate(100%) invert(32%) sepia(11%) saturate(684%) hue-rotate(178deg) brightness(95%) contrast(88%);
     transition: opacity 0.2s ease, filter 0.2s ease;
 }
 
 .sidebar-item:hover .sidebar-imagen {
     opacity: 1;
+    filter: brightness(0) saturate(100%) invert(8%) sepia(18%) saturate(1656%) hue-rotate(182deg) brightness(96%) contrast(97%);
 }
 
-/* Aplicar color morado institucional al SVG activo */
+/* Aplicar color morado institucional (#6d07cc) al ícono activo */
 .sidebar-item.active .sidebar-imagen {
     opacity: 1;
-    filter: invert(16%) sepia(89%) saturate(6054%) hue-rotate(272deg) brightness(88%) contrast(105%);
+    filter: brightness(0) saturate(100%) invert(14%) sepia(95%) saturate(5832%) hue-rotate(273deg) brightness(86%) contrast(106%);
 }
 
 .sidebar-texto {

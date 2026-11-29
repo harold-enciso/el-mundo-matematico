@@ -1,84 +1,141 @@
+import { useEffect, useState } from "react";
 import "./Login.css";
 import Seo from "../../components/common/Seo";
 
+function sanitizarHtmlLegal(html) {
+  if (!html) return "";
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, "text/html");
+  const permitidas = new Set([
+    "H1",
+    "H2",
+    "H3",
+    "P",
+    "UL",
+    "OL",
+    "LI",
+    "STRONG",
+    "B",
+    "EM",
+    "I",
+    "A",
+    "BR",
+  ]);
+
+  const limpiarNodo = (nodo) => {
+    if (nodo.nodeType === Node.TEXT_NODE) return nodo.textContent;
+    if (nodo.nodeType !== Node.ELEMENT_NODE) return "";
+
+    const tag = nodo.tagName.toUpperCase();
+    const hijosHtml = Array.from(nodo.childNodes).map(limpiarNodo).join("");
+
+    if (!permitidas.has(tag)) {
+      return hijosHtml;
+    }
+
+    if (tag === "BR") return "<br />";
+
+    if (tag === "A") {
+      const href = (nodo.getAttribute("href") || "").trim();
+      const segura =
+        href.startsWith("https://") ||
+        href.startsWith("http://") ||
+        href.startsWith("mailto:");
+      const attrs = segura
+        ? ` href="${href.replace(/"/g, "&quot;")}" target="_blank" rel="noopener noreferrer"`
+        : "";
+      return `<a${attrs}>${hijosHtml}</a>`;
+    }
+
+    return `<${tag.toLowerCase()}>${hijosHtml}</${tag.toLowerCase()}>`;
+  };
+
+  return Array.from(doc.body.childNodes).map(limpiarNodo).join("");
+}
+
 export default function PoliticaPrivacidad() {
-  return (
-    <div className="fondo-login">
-      <Seo title="Política de Privacidad | El Mundo Matemático" noindex />
-      <div className="recuadro-login recuadro-legales">
-        
-        <h1>Política de Privacidad</h1>
-        <p>
-          Última actualización: Septiembre de 2026
-        </p>
+  const [titulo, setTitulo] = useState("Política de Privacidad");
+  const [mesAnio, setMesAnio] = useState("");
+  const [contenidoHtml, setContenidoHtml] = useState("");
+  const [cargando, setCargando] = useState(true);
+  const [noDisponible, setNoDisponible] = useState(false);
 
+  useEffect(() => {
+    const apiUrl = import.meta.env.VITE_API_URL;
+    if (!apiUrl) {
+      setCargando(false);
+      setNoDisponible(true);
+      return;
+    }
+
+    let activo = true;
+    setCargando(true);
+    setNoDisponible(false);
+
+    fetch(`${apiUrl}/legal/politica_privacidad`)
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error("No disponible");
+        }
+        return res.json();
+      })
+      .then((data) => {
+        if (!activo) return;
+        if (!data || !data.contenido) {
+          setNoDisponible(true);
+          return;
+        }
+        setTitulo(data.titulo || "Política de Privacidad");
+        setMesAnio(data.mes_anio || "");
+        setContenidoHtml(sanitizarHtmlLegal(data.contenido));
+        setNoDisponible(false);
+      })
+      .catch(() => {
+        if (!activo) return;
+        setNoDisponible(true);
+      })
+      .finally(() => {
+        if (activo) setCargando(false);
+      });
+
+    return () => {
+      activo = false;
+    };
+  }, []);
+
+  const renderCuerpoLegal = () => {
+    if (cargando) {
+      return <p>Cargando política de privacidad...</p>;
+    }
+
+    if (noDisponible || !contenidoHtml) {
+      return (
         <div className="contenido-legal">
-          <h2>1. Introducción</h2>
           <p>
-            En <strong>El Mundo Matemático</strong> nos tomamos en serio tu privacidad. Esta política 
-            explica de forma transparente cómo recopilamos, utilizamos y protegemos la información personal 
-            dentro de nuestra plataforma.
-          </p>
-
-          <h2>2. Información que recopilamos</h2>
-          <p>
-            Para el correcto funcionamiento del sistema y la gestión de tu cuenta, recopilamos:
-          </p>
-          <ul>
-            <li>
-              <strong>Datos obligatorios de la cuenta:</strong> Correo electrónico y contraseña almacenada de forma cifrada (encriptada).
-            </li>
-            <li>
-              <strong>Datos opcionales del perfil:</strong> Nombre, apellidos, nombre de usuario y fecha de nacimiento (información que puedes ingresar o modificar voluntariamente desde la sección &quot;Tu Perfil&quot;).
-            </li>
-            <li>
-              <strong>Seguridad y datos técnicos:</strong> Dirección IP y tokens temporales de verificación anti-bot.
-            </li>
-          </ul>
-
-          <h2>3. Finalidad del uso de tus datos</h2>
-          <p>
-            La información recopilada se utiliza exclusivamente para:
-          </p>
-          <ul>
-            <li>Gestionar el acceso y autenticación en tu cuenta.</li>
-            <li>Enviar correos de verificación para activar tu cuenta tras el registro.</li>
-            <li>Permitir la recuperación de acceso mediante el sistema de restablecimiento de contraseña.</li>
-            <li>Proteger el sitio contra accesos no autorizados, ataques o automatizaciones (bots).</li>
-          </ul>
-
-          <h2>4. Servicios de terceros (Subprocesadores)</h2>
-          <p>
-            No vendemos ni comercializamos tus datos con terceros. Para prestar nuestros servicios, nos apoyamos en:
-          </p>
-          <ul>
-            <li>
-              <strong>Brevo (proveedor de correo):</strong> Para el envío exclusivo de correos transaccionales (códigos de verificación de cuenta y enlaces de recuperación de contraseña) desde nuestro dominio oficial.
-            </li>
-            <li>
-              <strong>Cloudflare Turnstile:</strong> Para validar los formularios de registro y recuperación de cuenta, detectando automatizaciones mediante señales del navegador sin utilizar cookies publicitarias ni rastrear tu actividad.
-            </li>
-          </ul>
-
-          <h2>5. Derechos del usuario y eliminación de cuenta (Ley N° 29733 - Perú)</h2>
-          <p>
-            De acuerdo con la <strong>Ley de Protección de Datos Personales de Perú (Ley N° 29733)</strong>, 
-            tienes derecho a acceder, actualizar, rectificar o eliminar tus datos personales (Derechos ARCO).
-          </p>
-          <p>
-            Si deseas eliminar definitivamente tu cuenta y borrar toda tu información almacenada en nuestra base de datos, 
-            solo debes enviarnos una solicitud desde tu correo registrado a{" "}
-            <strong>soporte@elmundomatematico.com</strong> y procesaremos la baja de tus datos manualmente.
-          </p>
-
-          <h2>6. Contacto</h2>
-          <p>
-            Si tienes dudas, consultas o solicitudes relacionadas con esta Política de Privacidad, escríbenos a nuestro canal oficial:{" "}
-            <a href="mailto:soporte@elmundomatematico.com" style={{ color: "inherit", fontWeight: "bold" }}>
-              soporte@elmundomatematico.com
-            </a>
+            Actualmente no podemos acceder a la política de privacidad. Por
+            favor, inténtalo de nuevo más tarde.
           </p>
         </div>
+      );
+    }
+
+    return (
+      <>
+        {mesAnio && <p>Última actualización: {mesAnio}</p>}
+        <div
+          className="contenido-legal"
+          dangerouslySetInnerHTML={{ __html: contenidoHtml }}
+        />
+      </>
+    );
+  };
+
+  return (
+    <div className="fondo-login">
+      <Seo title={`${titulo} | El Mundo Matemático`} noindex />
+      <div className="recuadro-login recuadro-legales">
+        <h1>{titulo}</h1>
+        {renderCuerpoLegal()}
       </div>
     </div>
   );

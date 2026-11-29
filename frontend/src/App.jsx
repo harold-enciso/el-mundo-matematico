@@ -24,6 +24,7 @@ import Sudoku from "./pages/games/Sudoku";
 import DashboardAdminLayout from "./pages/admin/dashboard/DashboardAdminLayout";
 import GestionUsuarios from "./pages/admin/dashboard/sections/GestionUsuarios";
 import GestionCursos from "./pages/admin/dashboard/sections/GestionCursos";
+import GestionLegales from "./pages/admin/dashboard/sections/GestionLegales";
 
 
 
@@ -80,6 +81,7 @@ export default function App() {
               <Route path="cursos/:cursoId/temas" element={<EditarCursoTemas />} />
               <Route path="cursos/:cursoId/temas/:temaId/bloques" element={<EditarTemaBloques />} />
               <Route path="usuarios" element={<GestionUsuarios />} />
+              <Route path="legales" element={<GestionLegales/>} />
             </Route>
 
             <Route path="/juegos" element={<Juegos />} />

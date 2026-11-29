@@ -75,3 +75,13 @@ class Bloque(Base):
     tipo = Column(String(50), nullable=False)
     orden = Column(Integer, nullable=False)
     contenido = Column(JSON, nullable=False)
+
+
+class DocumentoLegal(Base):
+    __tablename__ = "documentos_legales"
+
+    clave = Column(String(80), primary_key=True)
+    titulo = Column(String(150), nullable=False)
+    contenido = Column(Text, nullable=False)
+    actualizado_por = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    actualizado_en = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
