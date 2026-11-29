@@ -45,12 +45,19 @@ export default function DropdownMenu() {
 
   const toggleCurso = (id) => {
     const estaAbiertoActualmente = !!cursosAbiertos[id];
+    setCursosAbiertos((prev) => ({
+      ...prev,
+      [id]: !estaAbiertoActualmente,
+    }));
 
     // Si se va a abrir y no tenemos los temas guardados en estado, los pedimos a la API
     if (!estaAbiertoActualmente && !temasPorCurso[id]) {
-      const cursoIdSeguro = encodeURIComponent(String(id));
+      const idNumerico = Number(id);
+      if (!Number.isInteger(idNumerico) || idNumerico <= 0) {
+        return;
+      }
 
-      fetch(`${apiUrl}/cursos/${cursoIdSeguro}`)
+      fetch(`${apiUrl}/cursos/${idNumerico}`)
         .then((res) => {
           if (!res.ok) {
             throw new Error(`Error HTTP: ${res.status}`);
@@ -62,11 +69,6 @@ export default function DropdownMenu() {
         })
         .catch((err) => console.error("Error al cargar temas del curso:", err));
     }
-
-    setCursosAbiertos((prev) => ({
-      ...prev,
-      [id]: !estaAbiertoActualmente,
-    }));
   };
 
   useEffect(() => {

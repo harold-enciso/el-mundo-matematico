@@ -38,7 +38,7 @@ export function sanitizarHtmlLegal(html) {
         href.startsWith("http://") ||
         href.startsWith("mailto:");
       const attrs = segura
-        ? ` href="${href.replace(/"/g, "&quot;")}" target="_blank" rel="noopener noreferrer"`
+        ? ` href="${href.replaceAll('"', "&quot;")}" target="_blank" rel="noopener noreferrer"`
         : "";
       return `<a${attrs}>${hijosHtml}</a>`;
     }
