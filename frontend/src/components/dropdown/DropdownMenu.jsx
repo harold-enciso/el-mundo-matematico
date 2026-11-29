@@ -48,8 +48,15 @@ export default function DropdownMenu() {
 
     // Si se va a abrir y no tenemos los temas guardados en estado, los pedimos a la API
     if (!estaAbiertoActualmente && !temasPorCurso[id]) {
-      fetch(`${apiUrl}/cursos/${id}`)
-        .then((res) => res.json())
+      const cursoIdSeguro = encodeURIComponent(String(id));
+
+      fetch(`${apiUrl}/cursos/${cursoIdSeguro}`)
+        .then((res) => {
+          if (!res.ok) {
+            throw new Error(`Error HTTP: ${res.status}`);
+          }
+          return res.json();
+        })
         .then((data) => {
           setTemasPorCurso((prev) => ({ ...prev, [id]: data.temas }));
         })
