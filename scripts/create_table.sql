@@ -92,3 +92,12 @@ CREATE TABLE bloques (
     contenido JSONB NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+
+CREATE TABLE documentos_legales (
+    clave VARCHAR(80) PRIMARY KEY,
+    titulo VARCHAR(150) NOT NULL,
+    contenido TEXT NOT NULL,
+    actualizado_por BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    actualizado_en TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
