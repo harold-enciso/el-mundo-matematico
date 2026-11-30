@@ -11,9 +11,9 @@ export default function GestionUsuarios() {
 
   const apiUrl = import.meta.env.VITE_API_URL;
   const [usuarios, setUsuarios] = useState([]);
+  const [busqueda, setBusqueda] = useState("");
   const [cargando, setCargando] = useState(true);
 
-  // Cargar lista de usuarios al montar
   useEffect(() => {
     fetch(`${apiUrl}/users`, {
       method: "GET",
@@ -34,7 +34,6 @@ export default function GestionUsuarios() {
       });
   }, [apiUrl, user.token]);
 
-  // Cambiar rol de un usuario
   const handleCambiarRol = (usuarioId, nuevoRol) => {
     fetch(`${apiUrl}/users/${usuarioId}/role`, {
       method: "PUT",
@@ -44,17 +43,22 @@ export default function GestionUsuarios() {
       },
       body: JSON.stringify({ role: nuevoRol }),
     })
-      .then((res) => {
-        if (!res.ok) throw new Error();
+      .then(async (res) => {
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.detail || "No se pudo cambiar el rol");
+        }
+        return res.json();
+      })
+      .then(() => {
         setUsuarios((prev) =>
           prev.map((u) => (u.id === usuarioId ? { ...u, role: nuevoRol } : u))
         );
         showToast("Rol actualizado con éxito", "success");
       })
-      .catch(() => showToast("No se pudo cambiar el rol", "error"));
+      .catch((err) => showToast(err.message || "No se pudo cambiar el rol", "error"));
   };
 
-  // Eliminar un usuario
   const handleEliminarUsuario = (usuarioId) => {
     fetch(`${apiUrl}/users/${usuarioId}`, {
       method: "DELETE",
@@ -62,89 +66,142 @@ export default function GestionUsuarios() {
         Authorization: `Bearer ${user.token}`,
       },
     })
-      .then((res) => {
-        if (!res.ok) throw new Error();
+      .then(async (res) => {
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.detail || "Error al eliminar usuario");
+        }
         setUsuarios((prev) => prev.filter((u) => u.id !== usuarioId));
         showToast("Usuario eliminado correctamente", "info");
       })
-      .catch(() => showToast("Error al eliminar usuario", "error"));
+      .catch((err) => showToast(err.message || "Error al eliminar usuario", "error"));
   };
 
-  return (
-    <div className="seccion-admin">
-      <div className="encabezado-seccion">
-        <div>
-          <h1>Gestión de Usuarios</h1>
-          <p>Administra los usuarios registrados en la plataforma.</p>
-        </div>
-      </div>
+  const termino = busqueda.trim().toLowerCase();
+  const usuariosFiltrados = usuarios.filter((u) => {
+    if (!termino) return true;
+    const nombreCompleto = `${u.first_name || ""} ${u.last_name || ""}`.toLowerCase();
+    return (
+      (u.email || "").toLowerCase().includes(termino) ||
+      (u.username || "").toLowerCase().includes(termino) ||
+      nombreCompleto.includes(termino)
+    );
+  });
 
-      {cargando ? (
-        <div className="mensaje-cargando">Cargando usuarios...</div>
-      ) : usuarios.length === 0 ? (
-        <div className="bloque-vacio-admin">No hay usuarios registrados aún.</div>
-      ) : (
-        <div className="contenedor-tabla">
-          <table className="tabla-admin">
-            <thead>
-              <tr>
-                <th>Usuario / Nombre</th>
-                <th>Correo Electrónico</th>
-                <th>Rol</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {usuarios.map((u) => (
+  const renderContenidoUsuarios = () => {
+    if (cargando) {
+      return <div className="mensaje-cargando">Cargando usuarios...</div>;
+    }
+
+    if (usuariosFiltrados.length === 0) {
+      const mensajeVacio = termino
+        ? "No se encontraron usuarios que coincidan con tu búsqueda."
+        : "No hay usuarios registrados aún.";
+      return <div className="bloque-vacio-admin">{mensajeVacio}</div>;
+    }
+
+    return (
+      <div className="contenedor-tabla">
+        <table className="tabla-admin">
+          <thead>
+            <tr>
+              <th>Usuario / Nombre</th>
+              <th>Correo Electrónico</th>
+              <th>Estado</th>
+              <th>Rol</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {usuariosFiltrados.map((u) => {
+              const esCuentaPropia = u.id === user?.id;
+              const nombreMostrado = u.first_name
+                ? `${u.first_name} ${u.last_name || ""}`
+                : "Sin nombre";
+              const rolDestino = u.role === "admin" ? "user" : "admin";
+              const etiquetaRolDestino = u.role === "admin" ? "usuario" : "admin";
+
+              return (
                 <tr key={u.id}>
                   <td>
                     <div className="nombre-usuario-col">
                       <strong>{u.username || "Sin usuario"}</strong>
-                      <small>{u.first_name ? `${u.first_name} ${u.last_name || ""}` : "Sin nombre"}</small>
+                      <small>{nombreMostrado}</small>
                     </div>
                   </td>
                   <td>{u.email}</td>
+                  <td>
+                    <span className={`badge-estado ${u.verified ? "verificado" : "pendiente"}`}>
+                      {u.verified ? "Verificado" : "Pendiente"}
+                    </span>
+                  </td>
                   <td>
                     <span className={`badge-rol ${u.role === "admin" ? "admin" : "user"}`}>
                       {u.role}
                     </span>
                   </td>
                   <td>
-                    <div className="acciones-celda">
-                      <button
-                        className="boton-tabla secundario"
-                        onClick={() =>
-                          showModal({
-                            title: "Cambiar Rol",
-                            message: `¿Deseas cambiar el rol de ${u.email} a ${u.role === "admin" ? "usuario" : "admin"}?`,
-                            onConfirm: () =>
-                              handleCambiarRol(u.id, u.role === "admin" ? "user" : "admin"),
-                          })
-                        }
-                      >
-                        {u.role === "admin" ? "Hacer Usuario" : "Hacer Admin"}
-                      </button>
+                    {esCuentaPropia ? (
+                      <span className="etiqueta-cuenta-propia">Tú (Sesión actual)</span>
+                    ) : (
+                      <div className="acciones-celda">
+                        <button
+                          type="button"
+                          className="boton-tabla secundario"
+                          onClick={() =>
+                            showModal({
+                              title: "Cambiar Rol",
+                              message: `¿Deseas cambiar el rol de ${u.email} a ${etiquetaRolDestino}?`,
+                              onConfirm: () => handleCambiarRol(u.id, rolDestino),
+                            })
+                          }
+                        >
+                          {u.role === "admin" ? "Hacer Usuario" : "Hacer Admin"}
+                        </button>
 
-                      <button
-                        className="boton-tabla peligro"
-                        onClick={() =>
-                          showModal({
-                            title: "Eliminar Usuario",
-                            message: `¿Estás seguro de eliminar la cuenta de ${u.email}? Esta acción no se puede deshacer.`,
-                            onConfirm: () => handleEliminarUsuario(u.id),
-                          })
-                        }
-                      >
-                        Eliminar
-                      </button>
-                    </div>
+                        <button
+                          type="button"
+                          className="boton-tabla peligro"
+                          onClick={() =>
+                            showModal({
+                              title: "Eliminar Usuario",
+                              message: `¿Estás seguro de eliminar la cuenta de ${u.email}? Esta acción no se puede deshacer.`,
+                              onConfirm: () => handleEliminarUsuario(u.id),
+                            })
+                          }
+                        >
+                          Eliminar
+                        </button>
+                      </div>
+                    )}
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
+
+  return (
+    <div className="seccion-admin">
+      <div className="encabezado-seccion">
+        <div>
+          <h1>Gestión de Usuarios ({usuarios.length})</h1>
+          <p>Administra los usuarios registrados en la plataforma.</p>
         </div>
-      )}
+
+        <input
+          type="text"
+          className="buscador-usuarios-input"
+          placeholder="Buscar por correo, usuario o nombre..."
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+        />
+      </div>
+
+      {renderContenidoUsuarios()}
     </div>
   );
 }

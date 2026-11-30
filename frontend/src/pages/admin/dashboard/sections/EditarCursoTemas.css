@@ -78,3 +78,45 @@
   display: flex;
   gap: 8px;
 }
+
+.meta-tema-admin {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #6d07cc;
+}
+
+.tarjeta-tema-admin.editando {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  border-color: #a855f7;
+  background-color: #faf5ff;
+  box-sizing: border-box;
+}
+
+.fila-edicion-tema-grid {
+  display: grid;
+  grid-template-columns: 2fr 1.5fr 1fr;
+  gap: 12px;
+  width: 100%;
+}
+
+.tarjeta-tema-admin.editando .input-admin {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  .tarjeta-tema-admin {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .fila-edicion-tema-grid {
+    grid-template-columns: 1fr;
+  }
+}

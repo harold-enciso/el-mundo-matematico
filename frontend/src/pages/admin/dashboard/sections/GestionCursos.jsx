@@ -5,7 +5,6 @@ import { useToast } from "../../../../context/useToast";
 import { useModal } from "../../../../context/useModal";
 import "./GestionCursos.css";
 
-// Genera un ID corto sugerido a partir del nombre (ej: "Cálculo" -> "calculo")
 function generarSlugCurso(texto) {
   return texto
     .toLowerCase()
@@ -28,6 +27,15 @@ export default function GestionCursos() {
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [idEditadoManualmente, setIdEditadoManualmente] = useState(false);
 
+  // Estado para edición rápida de un curso existente
+  const [cursoEditandoId, setCursoEditandoId] = useState(null);
+  const [datosEdicion, setDatosEdicion] = useState({
+    nombre: "",
+    descripcion: "",
+    icono_url: "📚",
+  });
+  const [guardandoEdicion, setGuardandoEdicion] = useState(false);
+
   const [nuevoCurso, setNuevoCurso] = useState({
     id: "",
     nombre: "",
@@ -35,7 +43,7 @@ export default function GestionCursos() {
     icono_url: "📚",
   });
 
-  // 1. Cargar catálogo (/cursos/listar)
+  // 1. Cargar catálogo ordenado
   useEffect(() => {
     fetch(`${apiUrl}/cursos/listar`, {
       method: "GET",
@@ -45,7 +53,8 @@ export default function GestionCursos() {
     })
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => {
-        setCursos(data);
+        const ordenados = [...data].sort((a, b) => (a.orden || 0) - (b.orden || 0));
+        setCursos(ordenados);
         setCargando(false);
       })
       .catch((err) => {
@@ -63,7 +72,7 @@ export default function GestionCursos() {
     }));
   };
 
-  // 2. Crear curso (/cursos/create) alineado a las columnas de PostgreSQL
+  // 2. Crear curso
   const handleCrearCurso = (e) => {
     e.preventDefault();
 
@@ -89,9 +98,7 @@ export default function GestionCursos() {
       body: JSON.stringify(payload),
     })
       .then((res) => {
-        if (!res.ok) {
-          throw new Error(`Error HTTP ${res.status} al crear el curso`);
-        }
+        if (!res.ok) throw new Error(`Error HTTP ${res.status} al crear el curso`);
         return res.json();
       })
       .then((data) => {
@@ -107,7 +114,94 @@ export default function GestionCursos() {
       });
   };
 
-  // 3. Eliminar curso (/cursos/{id})
+  // 3. Activar y guardar edición de un curso
+  const iniciarEdicionCurso = (curso) => {
+    setCursoEditandoId(curso.id);
+    setDatosEdicion({
+      nombre: curso.nombre || "",
+      descripcion: curso.descripcion || "",
+      icono_url: curso.icono_url || "📚",
+    });
+  };
+
+  const cancelarEdicionCurso = () => {
+    setCursoEditandoId(null);
+  };
+
+  const handleGuardarEdicionCurso = (cursoId) => {
+    if (!datosEdicion.nombre.trim()) {
+      showToast("El nombre del curso no puede quedar vacío", "warning");
+      return;
+    }
+
+    setGuardandoEdicion(true);
+    fetch(`${apiUrl}/cursos/${cursoId}`, {
+      method: "PUT",
+      headers: {
+        Authorization: `Bearer ${user.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        nombre: datosEdicion.nombre.trim(),
+        descripcion: datosEdicion.descripcion.trim(),
+        icono_url: datosEdicion.icono_url.trim() || "📚",
+      }),
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error("No se pudo actualizar el curso");
+        return res.json();
+      })
+      .then((actualizado) => {
+        setCursos((prev) =>
+          prev.map((c) => (c.id === cursoId ? { ...c, ...actualizado } : c))
+        );
+        setCursoEditandoId(null);
+        showToast("Curso actualizado", "success");
+      })
+      .catch((err) => {
+        console.error(err);
+        showToast("Error al guardar los cambios del curso", "error");
+      })
+      .finally(() => setGuardandoEdicion(false));
+  };
+
+  // 4. Reordenar cursos (↑ / ↓)
+  const handleMoverCurso = (index, direccion) => {
+    const nuevoIndex = index + direccion;
+    if (nuevoIndex < 0 || nuevoIndex >= cursos.length) return;
+
+    const copia = [...cursos];
+    const [movido] = copia.splice(index, 1);
+    copia.splice(nuevoIndex, 0, movido);
+
+    const reordenados = copia.map((c, idx) => ({
+      ...c,
+      orden: idx + 1,
+    }));
+
+    setCursos(reordenados);
+
+    fetch(`${apiUrl}/cursos/reordenar`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${user.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        items: reordenados.map((c) => ({ id: c.id, orden: c.orden })),
+      }),
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error("Error al reordenar cursos");
+        showToast("Orden de cursos actualizado", "success");
+      })
+      .catch((err) => {
+        console.error(err);
+        showToast("No se pudo guardar el nuevo orden", "error");
+      });
+  };
+
+  // 5. Eliminar curso
   const handleEliminarCurso = (cursoId) => {
     fetch(`${apiUrl}/cursos/${cursoId}`, {
       method: "DELETE",
@@ -116,9 +210,7 @@ export default function GestionCursos() {
       },
     })
       .then((res) => {
-        if (!res.ok) {
-          throw new Error(`Error HTTP ${res.status} al eliminar el curso`);
-        }
+        if (!res.ok) throw new Error(`Error HTTP ${res.status} al eliminar el curso`);
         setCursos((prev) => prev.filter((c) => c.id !== cursoId));
         showToast("Curso eliminado", "info");
       })
@@ -128,7 +220,128 @@ export default function GestionCursos() {
       });
   };
 
-  // Renderizado extraído para evitar ternarios anidados (SonarQube S3358)
+  const renderTarjetaCurso = (curso, index) => {
+    const enEdicion = cursoEditandoId === curso.id;
+
+    if (enEdicion) {
+      return (
+        <div className="tarjeta-curso-admin editando" key={curso.id}>
+          <div className="fila-edicion-curso-top">
+            <input
+              type="text"
+              className="input-admin input-emoji-curso"
+              value={datosEdicion.icono_url}
+              onChange={(e) => setDatosEdicion({ ...datosEdicion, icono_url: e.target.value })}
+              placeholder="📚"
+              aria-label="Icono del curso"
+            />
+            <input
+              type="text"
+              className="input-admin"
+              value={datosEdicion.nombre}
+              onChange={(e) => setDatosEdicion({ ...datosEdicion, nombre: e.target.value })}
+              placeholder="Nombre del curso"
+              aria-label="Nombre del curso"
+            />
+          </div>
+
+          <textarea
+            className="input-admin textarea"
+            rows={3}
+            value={datosEdicion.descripcion}
+            onChange={(e) => setDatosEdicion({ ...datosEdicion, descripcion: e.target.value })}
+            placeholder="Descripción del curso..."
+            aria-label="Descripción del curso"
+          />
+
+          <div className="footer-tarjeta-curso">
+            <button
+              type="button"
+              className="boton-principal-admin"
+              disabled={guardandoEdicion}
+              onClick={() => handleGuardarEdicionCurso(curso.id)}
+            >
+              {guardandoEdicion ? "Guardando..." : "Guardar"}
+            </button>
+            <button
+              type="button"
+              className="boton-tabla secundario"
+              disabled={guardandoEdicion}
+              onClick={cancelarEdicionCurso}
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="tarjeta-curso-admin" key={curso.id}>
+        <div className="header-tarjeta-curso">
+          <div className="curso-orden-badge-grupo">
+            <span className="categoria-tag">{curso.icono_url || "📚"}</span>
+            <small className="curso-id-pill">#{curso.orden || index + 1} · {curso.id}</small>
+          </div>
+
+          <div className="controles-orden-curso">
+            <button
+              type="button"
+              className="boton-tabla secundario btn-orden-mini"
+              disabled={index === 0}
+              onClick={() => handleMoverCurso(index, -1)}
+              title="Mover antes"
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              className="boton-tabla secundario btn-orden-mini"
+              disabled={index === cursos.length - 1}
+              onClick={() => handleMoverCurso(index, 1)}
+              title="Mover después"
+            >
+              ↓
+            </button>
+          </div>
+        </div>
+
+        <h2>{curso.nombre}</h2>
+        <p>{curso.descripcion || "Sin descripción asignada."}</p>
+
+        <div className="footer-tarjeta-curso">
+          <button
+            type="button"
+            className="boton-tabla secundario"
+            onClick={() => navigate(`/admin/dashboard/cursos/${curso.id}/temas`)}
+          >
+            Temas
+          </button>
+          <button
+            type="button"
+            className="boton-tabla secundario"
+            onClick={() => iniciarEdicionCurso(curso)}
+          >
+            Editar
+          </button>
+          <button
+            type="button"
+            className="boton-tabla peligro"
+            onClick={() =>
+              showModal({
+                title: "Eliminar Curso",
+                message: `¿Estás seguro de eliminar el curso "${curso.nombre}"?`,
+                onConfirm: () => handleEliminarCurso(curso.id),
+              })
+            }
+          >
+            Eliminar
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   const renderContenidoCursos = () => {
     if (cargando) {
       return <div className="mensaje-cargando">Cargando catálogo...</div>;
@@ -144,37 +357,7 @@ export default function GestionCursos() {
 
     return (
       <div className="grid-cursos-admin">
-        {cursos.map((curso) => (
-          <div className="tarjeta-curso-admin" key={curso.id}>
-            <div className="header-tarjeta-curso">
-              <span className="categoria-tag">{curso.icono_url || "📚"}</span>
-            </div>
-
-            <h2>{curso.nombre}</h2>
-            <p>{curso.descripcion || "Sin descripción asignada."}</p>
-
-            <div className="footer-tarjeta-curso">
-              <button
-                className="boton-tabla secundario"
-                onClick={() => navigate(`/admin/dashboard/cursos/${curso.id}/temas`)}
-              >
-                Editar Contenido
-              </button>
-              <button
-                className="boton-tabla peligro"
-                onClick={() =>
-                  showModal({
-                    title: "Eliminar Curso",
-                    message: `¿Estás seguro de eliminar el curso "${curso.nombre}"?`,
-                    onConfirm: () => handleEliminarCurso(curso.id),
-                  })
-                }
-              >
-                Eliminar
-              </button>
-            </div>
-          </div>
-        ))}
+        {cursos.map((curso, index) => renderTarjetaCurso(curso, index))}
       </div>
     );
   };
@@ -187,6 +370,7 @@ export default function GestionCursos() {
           <p>Crea, edita y organiza el contenido teórico de tus cursos.</p>
         </div>
         <button
+          type="button"
           className="boton-principal-admin"
           onClick={() => setMostrarFormulario(!mostrarFormulario)}
         >
