@@ -211,7 +211,11 @@ def crear_tema_service(curso_id: str, datos_tema: dict, db: Session):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Ya existe un tema con el ID '{tema_id}'",
         )
-
+    if db.query(Tema).filter(Tema.curso_id == curso_id, Tema.slug == slug).first():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Ya existe un tema con el slug '{slug}' en este curso",
+        )
     nuevo_tema = Tema(
         id=tema_id,
         curso_id=curso_id,
