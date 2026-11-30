@@ -23,6 +23,9 @@ from services.cursos_service import (
     actualizar_bloque_service,
     reordenar_bloques_service,
     eliminar_bloque_service,
+    reordenar_cursos_service,
+    actualizar_curso_service,
+    actualizar_tema_service,
 )
 
 router = APIRouter(prefix="/cursos", tags=["Cursos"])
@@ -60,6 +63,15 @@ def crear_curso(datos: CursoCreateSchema, db: Session = Depends(get_db)):
 def eliminar_curso(curso_id: str, db: Session = Depends(get_db)):
     return eliminar_curso_service(curso_id, db)
 
+@router.patch("/reordenar", status_code=status.HTTP_200_OK, dependencies=[Depends(require_admin)])
+def reordenar_cursos(datos: dict, db: Session = Depends(get_db)):
+    items = datos.get("items", [])
+    return reordenar_cursos_service(items, db)
+
+
+@router.put("/{curso_id}", status_code=status.HTTP_200_OK, dependencies=[Depends(require_admin)])
+def actualizar_curso(curso_id: str, datos: dict, db: Session = Depends(get_db)):
+    return actualizar_curso_service(curso_id, datos, db)
 
 # ==========================================
 # RUTAS DE ADMINISTRACIÓN: TEMAS
@@ -69,6 +81,9 @@ def eliminar_curso(curso_id: str, db: Session = Depends(get_db)):
 def crear_tema(curso_id: str, datos: TemaCreateSchema, db: Session = Depends(get_db)):
     return crear_tema_service(curso_id, datos.model_dump(), db)
 
+@router.put("/{curso_id}/temas/{tema_id}", status_code=status.HTTP_200_OK, dependencies=[Depends(require_admin)])
+def actualizar_tema(curso_id: str, tema_id: str, datos: dict, db: Session = Depends(get_db)):
+    return actualizar_tema_service(curso_id, tema_id, datos, db)
 
 @router.patch("/{curso_id}/temas/reordenar", status_code=status.HTTP_200_OK, dependencies=[Depends(require_admin)])
 def reordenar_temas(curso_id: str, payload: ReordenarSchema, db: Session = Depends(get_db)):

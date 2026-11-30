@@ -147,6 +147,35 @@ def eliminar_curso_service(curso_id: str, db: Session):
     db.commit()
     return {"message": "Curso eliminado correctamente"}
 
+def actualizar_curso_service(curso_id: str, datos: dict, db: Session):
+    curso = db.query(Curso).filter(Curso.id == curso_id).first()
+    if not curso:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Curso no encontrado",
+        )
+
+    if "nombre" in datos and datos["nombre"].strip():
+        curso.nombre = datos["nombre"].strip()
+    if "descripcion" in datos:
+        curso.descripcion = datos["descripcion"].strip()
+    if "icono_url" in datos:
+        curso.icono_url = datos["icono_url"].strip() or "📚"
+
+    db.commit()
+    db.refresh(curso)
+    return curso
+
+
+def reordenar_cursos_service(items: list[dict], db: Session):
+    for item in items:
+        curso = db.query(Curso).filter(Curso.id == item["id"]).first()
+        if curso:
+            curso.orden = item["orden"]
+    db.commit()
+    return {"message": "Orden de cursos actualizado"}
+
+
 
 # ==========================================
 # 3. CRUD ADMIN: TEMAS
@@ -197,6 +226,38 @@ def crear_tema_service(curso_id: str, datos_tema: dict, db: Session):
     db.refresh(nuevo_tema)
     return nuevo_tema
 
+def actualizar_tema_service(curso_id: str, tema_id: str, datos: dict, db: Session):
+    tema = db.query(Tema).filter(Tema.id == tema_id, Tema.curso_id == curso_id).first()
+    if not tema:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tema no encontrado en este curso",
+        )
+
+    nuevo_slug = str(datos.get("slug", "")).strip()
+    if nuevo_slug and nuevo_slug != tema.slug:
+        slug_duplicado = (
+            db.query(Tema)
+            .filter(Tema.curso_id == curso_id, Tema.slug == nuevo_slug, Tema.id != tema_id)
+            .first()
+        )
+        if slug_duplicado:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Ya existe otro tema con ese slug en este curso",
+            )
+        tema.slug = nuevo_slug
+
+    if "titulo" in datos and str(datos["titulo"]).strip():
+        tema.titulo = str(datos["titulo"]).strip()
+    if "descripcion" in datos:
+        tema.descripcion = str(datos["descripcion"]).strip()
+    if "duracion_estimada" in datos and str(datos["duracion_estimada"]).strip():
+        tema.duracion_estimada = str(datos["duracion_estimada"]).strip()
+
+    db.commit()
+    db.refresh(tema)
+    return tema
 
 def reordenar_temas_service(curso_id: str, items: list[dict], db: Session):
     for item in items:

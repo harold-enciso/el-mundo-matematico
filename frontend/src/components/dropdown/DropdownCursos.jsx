@@ -48,11 +48,15 @@ export default function DropdownCursos() {
       [id]: !estaAbiertoActualmente,
     }));
 
-    // Si aún no hemos pedido los temas de este curso (undefined), los cargamos
     if (!estaAbiertoActualmente && temasPorCurso[id] === undefined) {
-      if (!id) return;
+      // Validamos que 'id' solo tenga letras, números, guiones o guiones bajos
+      if (typeof id !== "string" && typeof id !== "number") return;
+      const idStr = String(id);
+      if (!/^[a-zA-Z0-9_-]+$/.test(idStr)) return;
 
-      fetch(`${apiUrl}/cursos/${encodeURIComponent(id)}`)
+      const url = new URL(`/cursos/${encodeURIComponent(idStr)}`, apiUrl);
+
+      fetch(url.toString())
         .then((res) => {
           if (!res.ok) throw new Error(`Error HTTP: ${res.status}`);
           return res.json();

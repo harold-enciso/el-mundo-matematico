@@ -101,3 +101,18 @@ CREATE TABLE documentos_legales (
     actualizado_por BIGINT REFERENCES users(id) ON DELETE SET NULL,
     actualizado_en TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+
+CREATE TABLE IF NOT EXISTS progreso_temas (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    curso_id VARCHAR(50) NOT NULL REFERENCES cursos(id) ON DELETE CASCADE,
+    tema_id VARCHAR(50) NOT NULL REFERENCES temas(id) ON DELETE CASCADE,
+    completado BOOLEAN NOT NULL DEFAULT FALSE,
+    ultima_vista TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    fecha_completado TIMESTAMPTZ NULL,
+    CONSTRAINT uq_progreso_usuario_tema UNIQUE (user_id, tema_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_progreso_user_id ON progreso_temas(user_id);
+CREATE INDEX IF NOT EXISTS idx_progreso_user_curso ON progreso_temas(user_id, curso_id);
