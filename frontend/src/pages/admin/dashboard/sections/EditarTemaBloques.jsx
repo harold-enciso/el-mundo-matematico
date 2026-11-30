@@ -6,8 +6,8 @@ import { UserContext } from "../../../../context/UserContext";
 import { useToast } from "../../../../context/useToast";
 import { useModal } from "../../../../context/useModal";
 import { TextoMatematico } from "../../../../components/modulos/TextoMatematico";
-import EditorFormulaVisual from "./EditorFormulaVisual";
-import CampoTextoConFormulas from "./CampoTextoConFormulas";
+import EditorFormulaVisual from "../../../../components/modulos/EditorFormulaVisual";
+import CampoTextoConFormulas from "../../../../components/modulos/CampoTextoConFormulas";
 import "./EditarCursoTemas.css";
 import "./EditarTemaBloques.css";
 

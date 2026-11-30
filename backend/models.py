@@ -1,4 +1,4 @@
-from sqlalchemy import Column,BigInteger, Integer, String, Boolean, DateTime,Date,ForeignKey, Text, JSON
+from sqlalchemy import Column, BigInteger, Integer, String, Boolean, DateTime, Date, ForeignKey, Text, JSON, UniqueConstraint
 from sqlalchemy.sql import func
 from database import Base
 
@@ -85,3 +85,17 @@ class DocumentoLegal(Base):
     contenido = Column(Text, nullable=False)
     actualizado_por = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     actualizado_en = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+class ProgresoTema(Base):
+    __tablename__ = "progreso_temas"
+    __table_args__ = (
+        UniqueConstraint("user_id", "tema_id", name="uq_progreso_usuario_tema"),
+    )
+
+    id = Column(BigInteger, primary_key=True, index=True)
+    user_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    curso_id = Column(String(50), ForeignKey("cursos.id", ondelete="CASCADE"), nullable=False, index=True)
+    tema_id = Column(String(50), ForeignKey("temas.id", ondelete="CASCADE"), nullable=False)
+    completado = Column(Boolean, default=False, nullable=False)
+    ultima_vista = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+    fecha_completado = Column(DateTime(timezone=True), nullable=True)

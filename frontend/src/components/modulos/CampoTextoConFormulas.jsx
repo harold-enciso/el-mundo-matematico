@@ -4,7 +4,7 @@ import "./CampoTextoConFormulas.css";
 import {
   normalizarLatex,
   segmentarTextoAutoMath,
-} from "../../../../utils/textoMatematicoParser";
+} from "../../utils/textoMatematicoParser";
 
 const SIMBOLOS_RAPIDOS = [
   { etiqueta: "a/b", titulo: "Fracción", latex: "\\frac{#0}{#?}" },

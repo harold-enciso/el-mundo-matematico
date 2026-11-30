@@ -54,17 +54,35 @@ def obtener_curso_y_temas_service(curso_id: str, db: Session):
 
 
 def obtener_tema_y_bloques_service(curso_id: str, tema_slug: str, db: Session):
-    tema = (
+    temas_curso = (
         db.query(Tema)
-        .filter(Tema.curso_id == curso_id, Tema.slug == tema_slug)
-        .first()
+        .filter(Tema.curso_id == curso_id)
+        .order_by(Tema.orden.asc())
+        .all()
     )
 
-    if not tema:
+    indice_actual = next(
+        (idx for idx, t in enumerate(temas_curso) if t.slug == tema_slug),
+        None,
+    )
+
+    if indice_actual is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Tema no encontrado",
         )
+
+    tema = temas_curso[indice_actual]
+
+    tema_anterior = None
+    if indice_actual > 0:
+        prev_t = temas_curso[indice_actual - 1]
+        tema_anterior = {"slug": prev_t.slug, "titulo": prev_t.titulo}
+
+    tema_siguiente = None
+    if indice_actual < len(temas_curso) - 1:
+        next_t = temas_curso[indice_actual + 1]
+        tema_siguiente = {"slug": next_t.slug, "titulo": next_t.titulo}
 
     bloques = (
         db.query(Bloque)
@@ -76,6 +94,8 @@ def obtener_tema_y_bloques_service(curso_id: str, tema_slug: str, db: Session):
     return {
         "tema": tema,
         "bloques": bloques,
+        "tema_anterior": tema_anterior,
+        "tema_siguiente": tema_siguiente,
     }
 
 

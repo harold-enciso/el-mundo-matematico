@@ -8,7 +8,6 @@
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   padding-bottom: 16px;
   margin-bottom: 24px;
-  
 }
 
 .tema-titulo {
@@ -35,6 +34,10 @@
 }
 
 .breadcrumb-leccion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 20px;
 }
 
@@ -53,8 +56,219 @@
   text-decoration: underline;
 }
 
-@media (max-width: 480px) {
-.tema-header{
-    text-align: center;
+.badge-tema-completado {
+  background: rgba(74, 222, 128, 0.14);
+  color: #4ade80;
+  border: 1px solid rgba(74, 222, 128, 0.35);
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  font-weight: 700;
 }
+
+/* PIE DE LECCIÓN: COMPLETAR + NAVEGACIÓN */
+.leccion-footer-acciones {
+  margin-top: 40px;
+  padding-top: 28px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.leccion-completar-box {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.leccion-completar-box.invitado {
+  border-color: rgba(168, 85, 247, 0.35);
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.08), rgba(34, 197, 94, 0.05));
+}
+
+.leccion-completar-texto h3 {
+  margin: 0 0 4px 0;
+  font-size: 1.05rem;
+  color: #ffffff;
+}
+
+.leccion-completar-texto p {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #94a3b8;
+  line-height: 1.45;
+}
+
+.btn-completar-tema {
+  background: #a855f7;
+  color: #ffffff;
+  border: 1px solid transparent;
+  padding: 11px 20px;
+  border-radius: 8px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  min-width: 195px;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.btn-completar-tema:hover:not(:disabled) {
+  background: #9333ea;
+  transform: translateY(-1px);
+}
+
+.btn-completar-tema.completado {
+  background: rgba(74, 222, 128, 0.16);
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.45);
+}
+
+.btn-completar-tema.completado .texto-estado-hover {
+  display: none;
+}
+
+.btn-completar-tema.completado:hover:not(:disabled) {
+  background: rgba(248, 113, 113, 0.14);
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.btn-completar-tema.completado:hover:not(:disabled) .texto-estado-normal {
+  display: none;
+}
+
+.btn-completar-tema.completado:hover:not(:disabled) .texto-estado-hover {
+  display: inline;
+}
+
+.btn-completar-tema:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* BOTONES INVITADO (REGISTRO / LOGIN) */
+.leccion-auth-btns {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.btn-leccion-register {
+  background: #22c55e;
+  color: #052e16;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.2s ease, transform 0.15s ease;
+}
+
+.btn-leccion-register:hover {
+  background: #16a34a;
+  transform: translateY(-1px);
+}
+
+.btn-leccion-login {
+  background: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-leccion-login:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(168, 85, 247, 0.5);
+}
+
+.leccion-navegacion-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.btn-nav-tema {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 14px 18px;
+  text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.btn-nav-tema:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(168, 85, 247, 0.5);
+}
+
+.btn-nav-tema.siguiente {
+  text-align: right;
+  align-items: flex-end;
+}
+
+.nav-tema-dir {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #a855f7;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.nav-tema-nombre {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+@media (max-width: 640px) {
+  .leccion-completar-box {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+
+  .leccion-auth-btns {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .btn-leccion-register,
+  .btn-leccion-login {
+    text-align: center;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .leccion-navegacion-btns {
+    grid-template-columns: 1fr;
+  }
+
+  .btn-nav-tema.siguiente {
+    text-align: left;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .tema-header {
+    text-align: center;
+  }
 }
