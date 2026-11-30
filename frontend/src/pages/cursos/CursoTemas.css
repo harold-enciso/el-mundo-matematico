@@ -153,6 +153,83 @@
   font-weight: 600;
 }
 
+
+
+/* PROGRESO DEL CURSO EN EL BANNER */
+.curso-header-info {
+  flex: 1;
+}
+
+.curso-progreso-wrapper {
+  margin-top: 16px;
+  max-width: 420px;
+}
+
+.curso-progreso-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  color: #cbd5e1;
+  margin-bottom: 6px;
+}
+
+.curso-progreso-meta strong {
+  color: #4ade80;
+}
+
+.curso-progreso-barra {
+  width: 100%;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.curso-progreso-relleno {
+  height: 100%;
+  background: linear-gradient(90deg, #a855f7, #4ade80);
+  border-radius: 99px;
+  transition: width 0.35s ease;
+}
+
+/* TARJETA DE TEMA COMPLETADO */
+.tema-item-card.completado {
+  border-color: rgba(74, 222, 128, 0.28);
+}
+
+.tema-numero.completado {
+  background: rgba(74, 222, 128, 0.16);
+  color: #4ade80;
+}
+
+.tema-titulo-fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tema-check-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #4ade80;
+  background: rgba(74, 222, 128, 0.12);
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+
+.btn-iniciar-leccion.repasar {
+  background: rgba(74, 222, 128, 0.16);
+  color: #4ade80;
+  border: 1px solid rgba(74, 222, 128, 0.4);
+}
+
+.btn-iniciar-leccion.repasar:hover {
+  background: rgba(74, 222, 128, 0.25);
+}
+
+
+
 @media (max-width: 640px) {
   .curso-temas-container {
     padding: 16px 12px;

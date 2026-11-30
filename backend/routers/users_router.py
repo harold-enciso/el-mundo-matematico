@@ -1,17 +1,17 @@
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
-from database import get_db # Cambia por tu conexión a DB
+from database import get_db
+from dependencies.auth import require_admin
 from services.users_service import (
     listar_usuarios_service,
     cambiar_rol_usuario_service,
-    eliminar_usuario_service
+    eliminar_usuario_service,
 )
-# Aquí debes incluir tu dependencia de verificación de Admin/Token
-# from dependencies import get_current_admin_user 
 
 router = APIRouter(
     prefix="/users",
-    tags=["Gestión de Usuarios (Admin)"]
+    tags=["Gestión de Usuarios (Admin)"],
+    dependencies=[Depends(require_admin)],
 )
 
 @router.get("", status_code=status.HTTP_200_OK)

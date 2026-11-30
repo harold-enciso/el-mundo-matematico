@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 from database import get_db
+from dependencies.auth import require_admin
 from schemas.cursos_schema import (
     CursoCreateSchema,
     TemaCreateSchema,
@@ -50,12 +51,12 @@ def obtener_tema_y_bloques(curso_id: str, tema_slug: str, db: Session = Depends(
 # RUTAS DE ADMINISTRACIÓN: CURSOS
 # ==========================================
 
-@router.post("/create", status_code=status.HTTP_201_CREATED)
+@router.post("/create", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
 def crear_curso(datos: CursoCreateSchema, db: Session = Depends(get_db)):
     return crear_curso_service(datos.model_dump(), db)
 
 
-@router.delete("/{curso_id}", status_code=status.HTTP_200_OK)
+@router.delete("/{curso_id}", status_code=status.HTTP_200_OK, dependencies=[Depends(require_admin)])
 def eliminar_curso(curso_id: str, db: Session = Depends(get_db)):
     return eliminar_curso_service(curso_id, db)
 
@@ -64,18 +65,18 @@ def eliminar_curso(curso_id: str, db: Session = Depends(get_db)):
 # RUTAS DE ADMINISTRACIÓN: TEMAS
 # ==========================================
 
-@router.post("/{curso_id}/temas", status_code=status.HTTP_201_CREATED)
+@router.post("/{curso_id}/temas", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
 def crear_tema(curso_id: str, datos: TemaCreateSchema, db: Session = Depends(get_db)):
     return crear_tema_service(curso_id, datos.model_dump(), db)
 
 
-@router.patch("/{curso_id}/temas/reordenar", status_code=status.HTTP_200_OK)
+@router.patch("/{curso_id}/temas/reordenar", status_code=status.HTTP_200_OK, dependencies=[Depends(require_admin)])
 def reordenar_temas(curso_id: str, payload: ReordenarSchema, db: Session = Depends(get_db)):
     items = [item.model_dump() for item in payload.items]
     return reordenar_temas_service(curso_id, items, db)
 
 
-@router.delete("/{curso_id}/temas/{tema_id}", status_code=status.HTTP_200_OK)
+@router.delete("/{curso_id}/temas/{tema_id}", status_code=status.HTTP_200_OK, dependencies=[Depends(require_admin)])
 def eliminar_tema(curso_id: str, tema_id: str, db: Session = Depends(get_db)):
     return eliminar_tema_service(curso_id, tema_id, db)
 
@@ -84,27 +85,27 @@ def eliminar_tema(curso_id: str, tema_id: str, db: Session = Depends(get_db)):
 # RUTAS DE ADMINISTRACIÓN: BLOQUES (TARJETITAS)
 # ==========================================
 
-@router.get("/{curso_id}/temas/{tema_id}/bloques", status_code=status.HTTP_200_OK)
+@router.get("/{curso_id}/temas/{tema_id}/bloques", status_code=status.HTTP_200_OK, dependencies=[Depends(require_admin)])
 def obtener_bloques_tema_admin(curso_id: str, tema_id: str, db: Session = Depends(get_db)):
     return obtener_bloques_por_tema_id_service(curso_id, tema_id, db)
 
 
-@router.post("/temas/{tema_id}/bloques", status_code=status.HTTP_201_CREATED)
+@router.post("/temas/{tema_id}/bloques", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_admin)])
 def crear_bloque(tema_id: str, datos: BloqueCreateSchema, db: Session = Depends(get_db)):
     return crear_bloque_service(tema_id, datos.model_dump(), db)
 
 
-@router.put("/bloques/{bloque_id}", status_code=status.HTTP_200_OK)
+@router.put("/bloques/{bloque_id}", status_code=status.HTTP_200_OK, dependencies=[Depends(require_admin)])
 def actualizar_bloque(bloque_id: str, datos: BloqueUpdateSchema, db: Session = Depends(get_db)):
     return actualizar_bloque_service(bloque_id, datos.model_dump(exclude_unset=True), db)
 
 
-@router.patch("/temas/{tema_id}/bloques/reordenar", status_code=status.HTTP_200_OK)
+@router.patch("/temas/{tema_id}/bloques/reordenar", status_code=status.HTTP_200_OK, dependencies=[Depends(require_admin)])
 def reordenar_bloques(tema_id: str, payload: ReordenarSchema, db: Session = Depends(get_db)):
     items = [item.model_dump() for item in payload.items]
     return reordenar_bloques_service(tema_id, items, db)
 
 
-@router.delete("/bloques/{bloque_id}", status_code=status.HTTP_200_OK)
+@router.delete("/bloques/{bloque_id}", status_code=status.HTTP_200_OK, dependencies=[Depends(require_admin)])
 def eliminar_bloque(bloque_id: str, db: Session = Depends(get_db)):
     return eliminar_bloque_service(bloque_id, db)

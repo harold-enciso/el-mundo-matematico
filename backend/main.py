@@ -1,7 +1,7 @@
 from fastapi import FastAPI,Request
 from fastapi.middleware.cors import CORSMiddleware
 from settings import CORS_Origins
-from routers import pdf_router, auth_router, noti_router, file_router, folder_router, cursos_router, users_router, legal_router
+from routers import pdf_router, auth_router, noti_router, file_router, folder_router, cursos_router, users_router, legal_router, progreso_router
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
 from core.rate_limit import limiter
@@ -64,6 +64,8 @@ app.include_router(folder_router.router)
 app.include_router(cursos_router.router)
 app.include_router(users_router.router)
 app.include_router(legal_router.router)
+app.include_router(progreso_router.router)
+
 
 #Funcion de prueba
 @app.get("/")
