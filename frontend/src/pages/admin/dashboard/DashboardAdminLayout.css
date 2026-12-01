@@ -2,10 +2,26 @@
   display: flex;
   min-height: 100vh;
   background-color: #f1f5f9;
+  position: relative;
 }
 
 .contenido-dashboard-admin {
   flex: 1;
+  min-width: 0;
   padding: 2rem;
   overflow-y: auto;
+}
+
+.sidebar-backdrop-admin {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+  z-index: 998;
+}
+
+@media (max-width: 900px) {
+  .contenido-dashboard-admin {
+    padding: 1.25rem 1rem;
+  }
 }
