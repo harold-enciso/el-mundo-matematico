@@ -1,67 +1,135 @@
 import "./Dropdown.css";
-import { Menu } from "lucide-react";
-import { Link } from "react-router-dom";
-import { useState, useEffect, useRef } from "react";
+import { Menu, X, ChevronRight } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { useState, useEffect, useContext } from "react";
+import { UserContext } from "../../context/UserContext";
+import { useToast } from "../../context/useToast";
 
 export default function DropdownMenu({ navLinks = [] }) {
   const [open, setOpen] = useState(false);
-  const [isAnimating, setIsAnimating] = useState(false);
-  const menuRef = useRef(null);
+  const { user, setUser } = useContext(UserContext);
+  const { showToast } = useToast();
+  const navigate = useNavigate();
 
-  const handleClose = () => {
-    setIsAnimating(false);
-    setTimeout(() => setOpen(false), 250);
-  };
+  const handleClose = () => setOpen(false);
+  const toggleMenu = () => setOpen((prev) => !prev);
 
-  const toggleMenu = () => {
-    if (open) {
-      handleClose();
-    } else {
-      setOpen(true);
-      setTimeout(() => setIsAnimating(true), 10);
-    }
-  };
-
+  // Bloquea el scroll del fondo mientras el drawer móvil está abierto
   useEffect(() => {
-    function handleClickOutside(e) {
-      if (menuRef.current && !menuRef.current.contains(e.target) && open) {
-        handleClose();
-      }
-    }
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.body.style.overflow = open ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
   }, [open]);
 
+  const handleLogout = () => {
+    handleClose();
+    localStorage.removeItem("token");
+    setUser(null);
+    showToast("Sesión cerrada", "info");
+    navigate("/login");
+  };
+
   return (
-    <div className="dropdown-button menu" ref={menuRef}>
+    <div className="dropdown-button menu">
       <button
         type="button"
-        className="icon-dropdown"
+        className="icon-dropdown menu-derecha-btn"
         onClick={toggleMenu}
-        aria-label="Abrir menú de navegación"
+        aria-label="Abrir menú principal"
+        aria-expanded={open}
       >
-        <Menu size={26} />
+        {open ? <X size={26} /> : <Menu size={26} />}
       </button>
 
       {open && (
-        <div className={`dropdown-menu ${isAnimating ? "visible" : "closing"}`}>
-          <div className="cursos-header">
-            <span>Navegación</span>
-          </div>
-          <div className="nav-movil-lista">
-            {navLinks.map((link) => (
-              <Link
-                key={link.to}
-                to={link.to}
+        <>
+          <div className="mobile-drawer-backdrop" onClick={handleClose} aria-hidden="true" />
+
+          <aside className="mobile-drawer-panel" aria-label="Menú principal">
+            <div className="mobile-drawer-top">
+              <span className="mobile-drawer-titulo">Menú</span>
+              <button
+                type="button"
+                className="mobile-drawer-close"
                 onClick={handleClose}
-                className="nav-movil-link"
+                aria-label="Cerrar menú"
               >
-                {link.label}
-              </Link>
-            ))}
-          </div>
-        </div>
+                <X size={22} />
+              </button>
+            </div>
+
+            <nav className="mobile-drawer-nav">
+              {navLinks.map((link) => (
+                <Link
+                  key={link.to}
+                  to={link.to}
+                  onClick={handleClose}
+                  className="mobile-drawer-item"
+                >
+                  <span>{link.label}</span>
+                  <ChevronRight size={18} className="mobile-drawer-arrow" />
+                </Link>
+              ))}
+
+              {user && (
+                <Link
+                  to="/perfil"
+                  onClick={handleClose}
+                  className="mobile-drawer-item"
+                >
+                  <span>Mi Perfil</span>
+                  <ChevronRight size={18} className="mobile-drawer-arrow" />
+                </Link>
+              )}
+
+              {user?.role === "admin" && (
+                <Link
+                  to="/admin/dashboard"
+                  onClick={handleClose}
+                  className="mobile-drawer-item destacado-admin"
+                >
+                  <span>Panel Administrador</span>
+                  <ChevronRight size={18} className="mobile-drawer-arrow" />
+                </Link>
+              )}
+            </nav>
+
+            <div className="mobile-drawer-footer">
+              {user ? (
+                <>
+                  <div className="mobile-drawer-user-info">
+                    Conectado como <strong>{user.username || user.email}</strong>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="mobile-drawer-btn-logout"
+                  >
+                    Cerrar Sesión
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    onClick={handleClose}
+                    className="mobile-drawer-btn-login"
+                  >
+                    Inicia sesión
+                  </Link>
+                  <Link
+                    to="/register"
+                    onClick={handleClose}
+                    className="mobile-drawer-btn-register"
+                  >
+                    Regístrate gratis
+                  </Link>
+                </>
+              )}
+            </div>
+          </aside>
+        </>
       )}
     </div>
   );

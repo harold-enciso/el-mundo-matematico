@@ -1,95 +1,61 @@
 .dropdown-button {
-    position: relative;
-    display: inline-block;
+  position: relative;
+  display: inline-block;
 }
 
 .text-dropdown {
-    background: transparent !important;
-    border: none !important;
-    outline: none !important;
-    cursor: pointer;
-    padding: 8px 12px;
-    border-radius: 8px;
-    color: #cbd5e1;
-    font-weight: 600;
-    font-size: 1rem;
-    transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
-    
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  cursor: pointer;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: #cbd5e1;
+  font-weight: 600;
+  font-size: 1rem;
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
 }
 
 .text-dropdown:hover {
-    background-color: rgba(255, 255, 255, 0.1) !important;
-    color: #4ade80;
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  color: #4ade80;
 }
-
-.text-dropdown:active {
-    transform: scale(0.95);
-}
-
 
 .icon-dropdown {
-    background: transparent !important;
-    border: none !important;
-    outline: none !important;
-    color: #ffffff;
-    cursor: pointer;
-    padding: 6px;
-    border-radius: 8px;
-    align-items: center;
-    justify-content: center;
-    transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
-
-    display: none;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  color: #ffffff;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 8px;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+  display: none;
 }
-
-
-
 
 .icon-dropdown:hover {
-    background-color: rgba(255, 255, 255, 0.1) !important;
-    color: #4ade80;
-}
-
-.icon-dropdown:active {
-    transform: scale(0.95);
-}
-
-/* --- FIX 1: Hover totalmente circular para el botón de perfil --- */
-.icon-dropdown.perfil {
-    display: flex !important;
-    padding: 2px;                  /* Espacio para que el halo circular sobresalga suavemente */
-    border-radius: 50% !important; /* Convierte el fondo del hover en un círculo perfecto */
-    transition: background-color 0.2s ease, transform 0.15s ease;
-}
-
-.icon-dropdown.perfil img {
-    border-radius: 50%;
-    display: block;
-}
-
-
-/* Alineación a la derecha para menús desplegables en el extremo derecho del navbar */
-.dropdown-menu.right {
-    left: auto;
-    right: 0;
+  background-color: rgba(255, 255, 255, 0.1) !important;
+  color: #4ade80;
 }
 
 .linea {
-    border: none;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-    margin: 6px 0;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  margin: 6px 0;
 }
 
-
-/* Menú desplegable para Cursos y Temas */
+/* =========================================
+   BASE FLOTANTE PARA TODOS LOS DROPDOWNS
+   ========================================= */
 .dropdown-menu {
   position: absolute;
   top: calc(100% + 10px);
   left: 0;
   width: 300px;
-  max-height: 80vh; /* Controla la altura máxima en celulares y pantallas chicas */
-  overflow-y: auto;  /* Habilita scroll propio si se despliegan varios cursos */
-  
+  max-height: 80vh;
+  overflow-y: auto;
   background-color: rgba(23, 11, 48, 0.98);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -98,14 +64,16 @@
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.6);
   padding: 12px;
   z-index: 99999;
-
-  /* Animación suave a 250ms */
   opacity: 0;
   transform: translateY(-10px);
   transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
-/* Transiciones de entrada y salida */
+.dropdown-menu.right {
+  left: auto;
+  right: 0;
+}
+
 .dropdown-menu.visible {
   opacity: 1;
   transform: translateY(0);
@@ -116,7 +84,38 @@
   transform: translateY(-8px);
 }
 
-/* Encabezado del menú */
+/* =========================================
+   DROPDOWN CURSOS
+   ========================================= */
+.cursos-trigger {
+  background: transparent;
+  border: none;
+  outline: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  font-family: inherit;
+}
+
+.cursos-trigger.activo {
+  color: #4ade80;
+}
+
+.dropdown-menu.dropdown-cursos {
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+}
+
+.dropdown-menu.dropdown-cursos.visible {
+  transform: translateX(-50%) translateY(0);
+}
+
+.dropdown-menu.dropdown-cursos.closing {
+  transform: translateX(-50%) translateY(-8px);
+}
+
 .cursos-header {
   padding: 4px 8px 12px 8px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
@@ -127,6 +126,25 @@
   letter-spacing: 0.8px;
 }
 
+.ver-todos-btn {
+  display: block;
+  text-align: center;
+  padding: 10px 14px;
+  margin: 8px 4px;
+  background-color: #2563eb;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.9rem;
+  border-radius: 8px;
+  text-decoration: none;
+  transition: background-color 0.2s ease;
+}
+
+.ver-todos-btn:hover {
+  background-color: #1d4ed8;
+  color: #ffffff;
+}
+
 .cursos-lista {
   display: flex;
   flex-direction: column;
@@ -134,7 +152,6 @@
   margin-top: 8px;
 }
 
-/* Botón interactivo de cada curso */
 .curso-btn {
   width: 100%;
   display: flex;
@@ -157,7 +174,6 @@
   color: #4ade80;
 }
 
-/* Sublista de Temas con guía visual vertical */
 .temas-sublista {
   display: flex;
   flex-direction: column;
@@ -182,169 +198,351 @@
   padding-left: 16px;
 }
 
+.tema-loading-text {
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  color: #94a3b8;
+}
 
-/* Header con nombre del usuario */
-.perfil-header {
-    padding: 6px 12px 10px 12px;
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: #94a3b8;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    margin-bottom: 6px;
+/* =========================================
+   DROPDOWN PERFIL (TARJETA MODERNA)
+   ========================================= */
+.perfil-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 4px 10px 4px 4px;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.perfil-trigger-btn:hover,
+.perfil-trigger-btn.activo {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(74, 222, 128, 0.5);
+}
+
+.perfil-avatar-circulo {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.perfil-chevron {
+  color: #cbd5e1;
+  transition: transform 0.2s ease;
+}
+
+.perfil-chevron.rotado {
+  transform: rotate(180deg);
+}
+
+.dropdown-menu.dropdown-perfil-card {
+  width: 270px;
+  padding: 10px;
+}
+
+.perfil-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 8px 6px;
+}
+
+.perfil-avatar-grande {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  color: #ffffff;
+  font-size: 1.05rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.perfil-card-datos {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.perfil-card-nombre-fila {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.perfil-card-nombre {
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.perfil-role-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(74, 222, 128, 0.15);
+  color: #4ade80;
+  flex-shrink: 0;
+}
+
+.perfil-role-badge.admin {
+  background: rgba(192, 132, 252, 0.18);
+  color: #d8b4fe;
+}
+
+.perfil-card-email {
+  font-size: 0.78rem;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .perfil-lista {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-/* Enlaces y botones directos dentro del perfil */
 .perfil-link,
 .perfil-btn {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    padding: 10px 12px;
-    color: #cbd5e1;
-    font-size: 0.9rem;
-    font-weight: 500;
-    text-decoration: none;
-    background: transparent;
-    border: none;
-    border-radius: 8px; /* Redondeado idéntico al menú de cursos */
-    cursor: pointer;
-    transition: background-color 0.2s ease, color 0.2s ease;
-    box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  color: #cbd5e1;
+  font-size: 0.88rem;
+  font-weight: 500;
+  text-decoration: none;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+  box-sizing: border-box;
 }
 
-.perfil-link:hover,
-.perfil-btn:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: #4ade80;
+.perfil-link:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
 }
 
-/* Opción de Cerrar Sesión */
+.perfil-link.destacado {
+  color: #d8b4fe;
+}
+
+.perfil-link.destacado:hover {
+  background: rgba(168, 85, 247, 0.16);
+  color: #e9d5ff;
+}
+
 .perfil-btn.rojo {
-    color: #f87171;
+  color: #f87171;
+  font-weight: 600;
 }
 
 .perfil-btn.rojo:hover {
-    background: rgba(239, 68, 68, 0.15);
-    color: #f87171;
-}
-.ver-todos-btn {
-  display: block;
-  text-align: center;
-  padding: 10px 14px;
-  margin: 8px 12px;
-  background-color: #2563eb; /* O el color primario de tu paleta */
-  color: #ffffff;
-  font-weight: 600;
-  font-size: 0.9rem;
-  border-radius: 6px;
-  text-decoration: none;
-  transition: background-color 0.2s ease, transform 0.1s ease;
+  background: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
 }
 
-.ver-todos-btn:hover {
-  background-color: #1d4ed8;
-  color: #ffffff;
-}
-
-/* Sección de navegación central: oculta en escritorio */
-.dropdown-nav-movil {
-  display: none;
-  flex-direction: column;
-  margin-bottom: 10px;
-}
-
-.nav-movil-lista {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 8px 0;
-}
-
-.nav-movil-link {
-  display: block;
-  padding: 10px 12px;
-  color: #ffffff;
-  font-size: 0.95rem;
-  font-weight: 600;
-  text-decoration: none;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  transition: background-color 0.2s ease, color 0.2s ease;
-}
-
-.nav-movil-link:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #4ade80;
-}
-
-
-/* Oculta el contenedor del menú hamburguesa en escritorio para no dejar hueco junto al logo */
+/* =========================================
+   DRAWER DERECHO UNIFICADO (ESTILO CLOUDFLARE)
+   ========================================= */
 .dropdown-button.menu {
   display: none;
 }
 
-/* Botón Cursos en el centro con el mismo aspecto que .nav-link */
-.cursos-trigger {
-  background: transparent;
-  border: none;
-  outline: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0;
-  font-family: inherit;
-}
-
-.cursos-trigger.activo {
-  color: #4ade80;
-}
-
-/* Centra el menú desplegable justo debajo del botón Cursos */
-.dropdown-menu.dropdown-cursos {
-  left: 50%;
-  transform: translateX(-50%) translateY(-10px);
-}
-
-.dropdown-menu.dropdown-cursos.visible {
-  transform: translateX(-50%) translateY(0);
-}
-
-.dropdown-menu.dropdown-cursos.closing {
-  transform: translateX(-50%) translateY(-8px);
-}
-
-/* Adaptación para pantallas (mismo breakpoint que Header.css: 768px) */
-@media (max-width: 768px) {
-  .icon-dropdown {
-    display: flex;
-  }
-
-  .text-dropdown {
-    display: none;
-  }
-
-  /* Aparece justo cuando .header-centro se oculta */
-  .dropdown-nav-movil {
-    display: flex;
-  }
-
+@media (max-width: 900px) {
   .dropdown-button.menu {
     display: inline-block;
   }
 
-
+  .icon-dropdown.menu-derecha-btn {
+    display: flex;
+    background: rgba(255, 255, 255, 0.08) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    border-radius: 8px;
+    padding: 6px 8px;
+  }
 }
 
-/* Adaptación para pantallas de celular */
+.mobile-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(9, 4, 22, 0.65);
+  backdrop-filter: blur(3px);
+  z-index: 1001;
+}
+
+.mobile-drawer-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: min(340px, 86vw);
+  height: 100dvh;
+  background-color: #14092b;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: -12px 0 36px rgba(0, 0, 0, 0.65);
+  z-index: 1002;
+  display: flex;
+  flex-direction: column;
+  padding: 1.1rem 1.25rem 1.5rem 1.25rem;
+  box-sizing: border-box;
+  animation: slideInRightDrawer 0.22s ease-out;
+}
+
+@keyframes slideInRightDrawer {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.mobile-drawer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.mobile-drawer-titulo {
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #4ade80;
+}
+
+.mobile-drawer-close {
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  border-radius: 8px;
+  color: #ffffff;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.mobile-drawer-nav {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.5rem;
+}
+
+.mobile-drawer-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 0.25rem;
+  color: #f8fafc;
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  transition: color 0.15s ease, padding-left 0.15s ease;
+}
+
+.mobile-drawer-item:hover {
+  color: #4ade80;
+  padding-left: 6px;
+}
+
+.mobile-drawer-item.destacado-admin {
+  color: #c084fc;
+}
+
+.mobile-drawer-arrow {
+  color: #64748b;
+}
+
+.mobile-drawer-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.mobile-drawer-user-info {
+  font-size: 0.85rem;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.mobile-drawer-user-info strong {
+  color: #ffffff;
+}
+
+.mobile-drawer-btn-login,
+.mobile-drawer-btn-register,
+.mobile-drawer-btn-logout {
+  width: 100%;
+  padding: 0.8rem 1rem;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  box-sizing: border-box;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.mobile-drawer-btn-login {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.mobile-drawer-btn-register {
+  background-color: #22c55e;
+  border: none;
+  color: #052e16;
+}
+
+.mobile-drawer-btn-logout {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #f87171;
+}
+
 @media (max-width: 480px) {
   .dropdown-menu {
     width: 88vw;
+  }
+
+  .dropdown-menu.dropdown-perfil-card {
+    width: 270px;
   }
 }

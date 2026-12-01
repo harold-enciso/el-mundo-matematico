@@ -1,12 +1,15 @@
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { useEffect, useContext } from "react";
 import { UserContext } from "../../../context/UserContext";
+import { SidebarContext } from "../../../context/SidebarContext";
 import SidebarAdmin from "../../../components/layout/SidebarAdmin";
 import "./DashboardAdminLayout.css";
 
 export default function DashboardAdminLayout() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, cargando } = useContext(UserContext);
+  const { esTabletOMovil, sidebarAbierto, cerrarSidebar } = useContext(SidebarContext);
 
   useEffect(() => {
     if (!cargando && !user?.token) {
@@ -16,11 +19,30 @@ export default function DashboardAdminLayout() {
     }
   }, [user, cargando, navigate]);
 
+  useEffect(() => {
+    if (esTabletOMovil) {
+      cerrarSidebar();
+    }
+  }, [location.pathname, esTabletOMovil, cerrarSidebar]);
+
   if (cargando || !user) return null;
 
   return (
     <div className="contenedor-dashboard-admin">
-      <SidebarAdmin />
+      {esTabletOMovil && sidebarAbierto && (
+        <div
+          className="sidebar-backdrop-admin"
+          onClick={cerrarSidebar}
+          aria-hidden="true"
+        />
+      )}
+
+      <SidebarAdmin
+        abierto={sidebarAbierto}
+        esMovil={esTabletOMovil}
+        onCerrar={cerrarSidebar}
+      />
+
       <main className="contenido-dashboard-admin">
         <Outlet />
       </main>
