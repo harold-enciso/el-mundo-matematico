@@ -6,6 +6,35 @@
   margin-bottom: 1.25rem;
 }
 
+.cuestionario-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.cuestionario-badge-practica {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #c084fc;
+  background: rgba(168, 85, 247, 0.14);
+  border: 1px solid rgba(168, 85, 247, 0.28);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.cuestionario-intento {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
 .cuestionario-pregunta {
   color: #ffffff;
   margin: 0 0 14px 0;
@@ -33,9 +62,14 @@
   transition: all 0.2s ease;
 }
 
-.opcion-btn:hover {
+.opcion-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(168, 85, 247, 0.45);
   color: #ffffff;
+}
+
+.opcion-btn:disabled {
+  cursor: default;
 }
 
 .opcion-btn.correcta {
@@ -60,6 +94,36 @@
 }
 
 .feedback-texto {
-  margin: 0;
+  margin: 0 0 12px 0;
   line-height: 1.6;
+}
+
+.cuestionario-acciones {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.btn-reiniciar-cuestionario {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(168, 85, 247, 0.16);
+  border: 1px solid rgba(168, 85, 247, 0.4);
+  color: #e9d5ff;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.btn-reiniciar-cuestionario:hover {
+  background: rgba(168, 85, 247, 0.3);
+  border-color: #a855f7;
+  color: #ffffff;
+}
+
+.btn-reiniciar-cuestionario:active {
+  transform: scale(0.97);
 }

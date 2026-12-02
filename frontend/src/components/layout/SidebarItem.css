@@ -1,62 +1,72 @@
-/* SidebarItem.css */
 .sidebar-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    padding: 10px 14px;
-    background: transparent;
-    border: none;
-    border-radius: 10px;
-    cursor: pointer;
-    color: #64748b;
-    font-size: 0.9rem;
-    font-weight: 500;
-    transition: all 0.2s ease-in-out;
-    text-align: left;
-    box-sizing: border-box;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 10px 14px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+  color: #475569;
+  font-size: 0.89rem;
+  font-weight: 500;
+  transition: all 0.18s ease-in-out;
+  text-align: left;
+  box-sizing: border-box;
 }
 
-/* Hover suave en ítems inactivos */
 .sidebar-item:not(:disabled):hover {
-    background-color: #f1f5f9;
-    color: #0f172a;
+  background-color: #e2e8f0;
+  color: #0f172a;
 }
 
-/* Estado activo: Fondo violeta claro con texto morado institucional */
+/* Estado activo: Tarjeta blanca elevada con borde morado e indicador lateral */
 .sidebar-item.active {
-    background-color: #f3e8ff;
-    color: #6d07cc;
-    font-weight: 600;
+  background-color: #ffffff;
+  border-color: #e9d5ff;
+  color: #6d07cc;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(109, 7, 204, 0.08);
+}
+
+.sidebar-item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 22%;
+  height: 56%;
+  width: 3.5px;
+  border-radius: 0 4px 4px 0;
+  background-color: #6d07cc;
 }
 
 .sidebar-item.active:hover {
-    background-color: #ebd5ff;
+  background-color: #faf5ff;
 }
 
-/* Convierte íconos blancos (como cursos.svg) a gris oscuro visible en fondo claro */
 .sidebar-imagen {
-    width: 20px;
-    height: 20px;
-    object-fit: contain;
-    opacity: 0.75;
-    filter: brightness(0) saturate(100%) invert(32%) sepia(11%) saturate(684%) hue-rotate(178deg) brightness(95%) contrast(88%);
-    transition: opacity 0.2s ease, filter 0.2s ease;
+  width: 19px;
+  height: 19px;
+  object-fit: contain;
+  opacity: 0.78;
+  filter: brightness(0) saturate(100%) invert(32%) sepia(11%) saturate(684%) hue-rotate(178deg) brightness(95%) contrast(88%);
+  transition: opacity 0.2s ease, filter 0.2s ease;
 }
 
 .sidebar-item:hover .sidebar-imagen {
-    opacity: 1;
-    filter: brightness(0) saturate(100%) invert(8%) sepia(18%) saturate(1656%) hue-rotate(182deg) brightness(96%) contrast(97%);
+  opacity: 1;
+  filter: brightness(0) saturate(100%) invert(8%) sepia(18%) saturate(1656%) hue-rotate(182deg) brightness(96%) contrast(97%);
 }
 
-/* Aplicar color morado institucional (#6d07cc) al ícono activo */
 .sidebar-item.active .sidebar-imagen {
-    opacity: 1;
-    filter: brightness(0) saturate(100%) invert(14%) sepia(95%) saturate(5832%) hue-rotate(273deg) brightness(86%) contrast(106%);
+  opacity: 1;
+  filter: brightness(0) saturate(100%) invert(14%) sepia(95%) saturate(5832%) hue-rotate(273deg) brightness(86%) contrast(106%);
 }
 
 .sidebar-texto {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

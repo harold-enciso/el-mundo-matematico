@@ -1,15 +1,45 @@
-import { useEffect, useState } from "react";
-import "./Login.css";
+import { useEffect, useState, useMemo } from "react";
+import { Link } from "react-router-dom";
+import { Shield, Calendar, ArrowLeft, FileText, AlertCircle } from "lucide-react";
 import Seo from "../../components/common/Seo";
 import { sanitizarHtmlLegal } from "../../utils/legalHtml";
+import "./PoliticaPrivacidad.css";
 
+function procesarContenidoConIndice(htmlSanitizado) {
+  if (!htmlSanitizado || typeof window === "undefined") {
+    return { htmlFinal: htmlSanitizado, secciones: [] };
+  }
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(htmlSanitizado, "text/html");
+  const encabezados = Array.from(doc.querySelectorAll("h2, h3"));
+  const secciones = [];
+
+  encabezados.forEach((el, index) => {
+    const texto = (el.textContent || "").trim();
+    if (!texto) return;
+    const id = `seccion-legal-${index + 1}`;
+    el.setAttribute("id", id);
+    secciones.push({
+      id,
+      texto,
+      nivel: el.tagName.toLowerCase(),
+    });
+  });
+
+  return {
+    htmlFinal: doc.body.innerHTML,
+    secciones,
+  };
+}
 
 export default function PoliticaPrivacidad() {
   const [titulo, setTitulo] = useState("Política de Privacidad");
   const [mesAnio, setMesAnio] = useState("");
-  const [contenidoHtml, setContenidoHtml] = useState("");
+  const [contenidoRaw, setContenidoRaw] = useState("");
   const [cargando, setCargando] = useState(true);
   const [noDisponible, setNoDisponible] = useState(false);
+  const [seccionActiva, setSeccionActiva] = useState("");
 
   useEffect(() => {
     const apiUrl = import.meta.env.VITE_API_URL;
@@ -25,9 +55,7 @@ export default function PoliticaPrivacidad() {
 
     fetch(`${apiUrl}/legal/politica_privacidad`)
       .then(async (res) => {
-        if (!res.ok) {
-          throw new Error("No disponible");
-        }
+        if (!res.ok) throw new Error("No disponible");
         return res.json();
       })
       .then((data) => {
@@ -38,7 +66,7 @@ export default function PoliticaPrivacidad() {
         }
         setTitulo(data.titulo || "Política de Privacidad");
         setMesAnio(data.mes_anio || "");
-        setContenidoHtml(sanitizarHtmlLegal(data.contenido));
+        setContenidoRaw(sanitizarHtmlLegal(data.contenido));
         setNoDisponible(false);
       })
       .catch(() => {
@@ -54,14 +82,42 @@ export default function PoliticaPrivacidad() {
     };
   }, []);
 
-  const renderCuerpoLegal = () => {
+  const { htmlFinal, secciones } = useMemo(
+    () => procesarContenidoConIndice(contenidoRaw),
+    [contenidoRaw]
+  );
+
+  useEffect(() => {
+    if (secciones.length > 0 && !seccionActiva) {
+      setSeccionActiva(secciones[0].id);
+    }
+  }, [secciones, seccionActiva]);
+
+  const irASeccion = (id) => {
+    setSeccionActiva(id);
+    const elemento = document.getElementById(id);
+    if (elemento) {
+      elemento.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
+  const renderContenido = () => {
     if (cargando) {
-      return <p>Cargando política de privacidad...</p>;
+      return (
+        <div className="legal-card legal-estado">
+          <div className="legal-skeleton-line titulo" />
+          <div className="legal-skeleton-line" />
+          <div className="legal-skeleton-line" />
+          <div className="legal-skeleton-line corta" />
+        </div>
+      );
     }
 
-    if (noDisponible || !contenidoHtml) {
+    if (noDisponible || !htmlFinal) {
       return (
-        <div className="contenido-legal">
+        <div className="legal-card legal-estado error">
+          <AlertCircle size={32} />
+          <h2>Documento no disponible</h2>
           <p>
             Actualmente no podemos acceder a la política de privacidad. Por
             favor, inténtalo de nuevo más tarde.
@@ -70,24 +126,82 @@ export default function PoliticaPrivacidad() {
       );
     }
 
+    const tieneIndice = secciones.length > 1;
+    const claseGrid = tieneIndice ? "legal-grid con-indice" : "legal-grid";
+
     return (
-      <>
-        {mesAnio && <p>Última actualización: {mesAnio}</p>}
-        <div
-          className="contenido-legal"
-          dangerouslySetInnerHTML={{ __html: contenidoHtml }}
-        />
-      </>
+      <div className={claseGrid}>
+        {tieneIndice && (
+          <aside className="legal-toc" aria-label="Índice del documento">
+            <div className="legal-toc-card">
+              <div className="legal-toc-header">
+                <FileText size={15} />
+                <span>Contenido</span>
+              </div>
+              <nav className="legal-toc-nav">
+                {secciones.map((sec) => {
+                  const clasesItem = [
+                    "legal-toc-item",
+                    sec.nivel === "h3" ? "subitem" : "",
+                    seccionActiva === sec.id ? "activo" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ");
+
+                  return (
+                    <button
+                      key={sec.id}
+                      type="button"
+                      onClick={() => irASeccion(sec.id)}
+                      className={clasesItem}
+                    >
+                      {sec.texto}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+          </aside>
+        )}
+
+        <article className="legal-card">
+          <div
+            className="legal-prose"
+            dangerouslySetInnerHTML={{ __html: htmlFinal }}
+          />
+        </article>
+      </div>
     );
   };
 
   return (
-    <div className="fondo-login">
+    <div className="legal-page">
       <Seo title={`${titulo} | El Mundo Matemático`} noindex />
-      <div className="recuadro-login recuadro-legales">
-        <h1>{titulo}</h1>
-        {renderCuerpoLegal()}
-      </div>
+
+      <header className="legal-hero">
+        <div className="legal-hero-inner">
+          <Link to="/" className="legal-back-link">
+            <ArrowLeft size={16} />
+            <span>Volver al inicio</span>
+          </Link>
+
+          <div className="legal-badge">
+            <Shield size={14} />
+            <span>Transparencia y Protección de Datos</span>
+          </div>
+
+          <h1 className="legal-title">{titulo}</h1>
+
+          {mesAnio && (
+            <div className="legal-meta">
+              <Calendar size={15} />
+              <span>Última actualización: {mesAnio}</span>
+            </div>
+          )}
+        </div>
+      </header>
+
+      <div className="legal-container">{renderContenido()}</div>
     </div>
   );
 }
