@@ -7,35 +7,46 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencias y builds (React / Node)
 node_modules
-
-
 dist
 dist-ssr
 *.local
-#Variable de entorno
+
+# Variables de entorno
 .env
 .env.local
 .env.development
 .env.production
 
-# Editor directories and files
+# Editores y Sistema Operativo
 .vscode/*
-.vscode
 !.vscode/extensions.json
 .idea
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
 
-# Python
-__pycache__
-env
-*.pyc
+# Python / FastAPI
+__pycache__/
+*.py[cod]
+*$py.class
 *.pyo
 *.pyd
 env/
 venv/
+.venv/
+
+# Documentos locales de Office (no se suben a Git)
+*.docx
+*.xlsx
+*.pptx
+~$*
+
+# Scripts y salida de contexto
+el-mundo-matematico.txt
+generar_contexto.bat

@@ -247,6 +247,12 @@
   gap: 0.35rem;
 }
 
+.input-pais-wrapper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
 .etiqueta-input {
   font-size: 0.84rem;
   font-weight: 600;
@@ -280,6 +286,39 @@
   border-color: #e2e8f0;
   cursor: default;
   pointer-events: none;
+}
+
+/* Lista desplegable de países */
+.lista-sugerencias-pais {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  z-index: 50;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.item-sugerencia-pais {
+  padding: 0.55rem 0.75rem;
+  font-size: 0.9rem;
+  color: #0f172a;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.item-sugerencia-pais:hover {
+  background-color: #f3e8ff;
+  color: #6d07cc;
+  font-weight: 600;
 }
 
 /* Vista previa de certificado */
@@ -367,6 +406,20 @@
 .boton-accion.secundario:hover {
   background-color: #e2e8f0;
   color: #0f172a;
+}
+
+
+.fecha-selects-grid {
+  display: grid;
+  grid-template-columns: 0.8fr 1.3fr 1fr;
+  gap: 0.5rem;
+}
+
+.select-fecha {
+  width: 100%;
+  min-width: 0;
+  padding-right: 0.5rem;
+  cursor: pointer;
 }
 
 @media (max-width: 640px) {

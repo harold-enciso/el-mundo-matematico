@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { X, GraduationCap } from "lucide-react";
 import "./Sidebar.css";
 import SidebarItem from "./SidebarItem.jsx";
 import progreso from "../../assets/progreso.svg";
@@ -21,7 +21,16 @@ export default function SidebarUser({ abierto = true, esMovil = false, onCerrar 
   return (
     <aside className={clasesSidebar}>
       <div className="sidebar-header">
-        <h2>Mi Panel</h2>
+        <div className="sidebar-titulo-wrap">
+          <span className="sidebar-rol-badge">
+            <GraduationCap size={17} />
+          </span>
+          <div className="sidebar-titulo-texto">
+            <h2>Mi Panel</h2>
+            <span className="sidebar-subtitulo-rol">Estudiante</span>
+          </div>
+        </div>
+
         {esMovil && (
           <button
             type="button"
@@ -29,7 +38,7 @@ export default function SidebarUser({ abierto = true, esMovil = false, onCerrar 
             onClick={onCerrar}
             aria-label="Cerrar menú"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         )}
       </div>

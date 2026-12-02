@@ -3,6 +3,7 @@ import { useEffect, useContext } from "react";
 import { UserContext } from "../../../context/UserContext";
 import { SidebarContext } from "../../../context/SidebarContext";
 import SidebarAdmin from "../../../components/layout/SidebarAdmin";
+import Footer from "../../../components/layout/Footer";
 import "./DashboardAdminLayout.css";
 
 export default function DashboardAdminLayout() {
@@ -43,9 +44,12 @@ export default function DashboardAdminLayout() {
         onCerrar={cerrarSidebar}
       />
 
-      <main className="contenido-dashboard-admin">
-        <Outlet />
-      </main>
+      <div className="columna-derecha-admin">
+        <main className="contenido-dashboard-admin">
+          <Outlet />
+        </main>
+        <Footer />
+      </div>
     </div>
   );
 }

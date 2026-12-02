@@ -1,0 +1,194 @@
+from datetime import datetime, timedelta, timezone
+from sqlalchemy import func, case
+from sqlalchemy.orm import Session
+from models import User, Curso, Tema, ProgresoTema
+
+
+def obtener_resumen_analitica_service(db: Session) -> dict:
+    ahora_naive = datetime.now()
+    ahora_utc = datetime.now(timezone.utc)
+
+    hace_24h_naive = ahora_naive - timedelta(hours=24)
+    hace_7d_naive = ahora_naive - timedelta(days=7)
+    hace_30d_naive = ahora_naive - timedelta(days=30)
+    hace_7d_utc = ahora_utc - timedelta(days=7)
+
+    # 1. Métricas de Usuarios
+    total_usuarios = db.query(func.count(User.id)).scalar() or 0
+    usuarios_verificados = (
+        db.query(func.count(User.id)).filter(User.verified.is_(True)).scalar() or 0
+    )
+    usuarios_no_verificados = max(total_usuarios - usuarios_verificados, 0)
+
+    activos_24h = (
+        db.query(func.count(User.id))
+        .filter(User.last_login.isnot(None), User.last_login >= hace_24h_naive)
+        .scalar()
+        or 0
+    )
+    activos_7d = (
+        db.query(func.count(User.id))
+        .filter(User.last_login.isnot(None), User.last_login >= hace_7d_naive)
+        .scalar()
+        or 0
+    )
+    activos_30d = (
+        db.query(func.count(User.id))
+        .filter(User.last_login.isnot(None), User.last_login >= hace_30d_naive)
+        .scalar()
+        or 0
+    )
+    nuevos_30d = (
+        db.query(func.count(User.id))
+        .filter(User.created_at.isnot(None), User.created_at >= hace_30d_naive)
+        .scalar()
+        or 0
+    )
+
+    # 2. Métricas Globales de Estudio
+    total_visitas_temas = db.query(func.count(ProgresoTema.id)).scalar() or 0
+    total_temas_completados = (
+        db.query(func.count(ProgresoTema.id))
+        .filter(ProgresoTema.completado.is_(True))
+        .scalar()
+        or 0
+    )
+    estudiantes_estudiando_7d = (
+        db.query(func.count(func.distinct(ProgresoTema.user_id)))
+        .filter(ProgresoTema.ultima_vista >= hace_7d_utc)
+        .scalar()
+        or 0
+    )
+
+    # 3. Rendimiento por Curso (visitas vs completados)
+    filas_cursos = (
+        db.query(
+            Curso.id,
+            Curso.nombre,
+            Curso.icono_url,
+            func.count(ProgresoTema.id).label("visitas"),
+            func.coalesce(
+                func.sum(case((ProgresoTema.completado.is_(True), 1), else_=0)),
+                0,
+            ).label("completados"),
+            func.count(func.distinct(ProgresoTema.user_id)).label("estudiantes_unicos"),
+        )
+        .outerjoin(ProgresoTema, ProgresoTema.curso_id == Curso.id)
+        .group_by(Curso.id, Curso.nombre, Curso.icono_url, Curso.orden)
+        .order_by(func.count(ProgresoTema.id).desc(), Curso.orden.asc())
+        .all()
+    )
+
+    cursos_stats = [
+        {
+            "curso_id": row.id,
+            "nombre": row.nombre,
+            "icono_url": row.icono_url,
+            "visitas": int(row.visitas or 0),
+            "completados": int(row.completados or 0),
+            "estudiantes_unicos": int(row.estudiantes_unicos or 0),
+        }
+        for row in filas_cursos
+    ]
+
+    # 4. Top Temas más visitados y tasa de finalización
+    filas_temas = (
+        db.query(
+            Tema.id,
+            Tema.titulo,
+            Tema.slug,
+            Curso.id.label("curso_id"),
+            Curso.nombre.label("curso_nombre"),
+            func.count(ProgresoTema.id).label("visitas"),
+            func.coalesce(
+                func.sum(case((ProgresoTema.completado.is_(True), 1), else_=0)),
+                0,
+            ).label("completados"),
+        )
+        .join(Curso, Curso.id == Tema.curso_id)
+        .outerjoin(ProgresoTema, ProgresoTema.tema_id == Tema.id)
+        .group_by(Tema.id, Tema.titulo, Tema.slug, Curso.id, Curso.nombre)
+        .order_by(func.count(ProgresoTema.id).desc(), Tema.titulo.asc())
+        .limit(8)
+        .all()
+    )
+
+    temas_populares = []
+    for row in filas_temas:
+        visitas = int(row.visitas or 0)
+        completados = int(row.completados or 0)
+        tasa = round((completados / visitas) * 100) if visitas > 0 else 0
+        temas_populares.append(
+            {
+                "tema_id": row.id,
+                "titulo": row.titulo,
+                "slug": row.slug,
+                "curso_id": row.curso_id,
+                "curso_nombre": row.curso_nombre,
+                "visitas": visitas,
+                "completados": completados,
+                "tasa_completado": tasa,
+            }
+        )
+
+    # 5. Distribución por Países
+    filas_paises = (
+        db.query(
+            func.coalesce(func.nullif(func.trim(User.country), ""), "Sin especificar").label("pais"),
+            func.count(User.id).label("cantidad"),
+        )
+        .group_by("pais")
+        .order_by(func.count(User.id).desc())
+        .limit(6)
+        .all()
+    )
+
+    paises = [
+        {"pais": row.pais, "cantidad": int(row.cantidad or 0)}
+        for row in filas_paises
+    ]
+
+    # 6. Últimas conexiones de usuarios
+    ultimos_usuarios = (
+        db.query(User)
+        .order_by(User.last_login.desc().nullslast(), User.created_at.desc())
+        .limit(10)
+        .all()
+    )
+
+    ultimas_conexiones = [
+        {
+            "id": u.id,
+            "email": u.email,
+            "username": u.username,
+            "first_name": u.first_name,
+            "last_name": u.last_name,
+            "country": u.country,
+            "verified": u.verified,
+            "role": u.role,
+            "last_login": u.last_login,
+            "created_at": u.created_at,
+        }
+        for u in ultimos_usuarios
+    ]
+
+    return {
+        "usuarios": {
+            "total": total_usuarios,
+            "verificados": usuarios_verificados,
+            "no_verificados": usuarios_no_verificados,
+            "activos_24h": activos_24h,
+            "activos_7d": activos_7d,
+            "activos_30d": activos_30d,
+            "nuevos_30d": nuevos_30d,
+        },
+        "estudio": {
+            "total_visitas_temas": total_visitas_temas,
+            "total_temas_completados": total_temas_completados,
+            "estudiantes_estudiando_7d": estudiantes_estudiando_7d,
+        },
+        "cursos": cursos_stats,
+        "temas_populares": temas_populares,
+        "paises": paises,
+        "ultimas_conexiones": ultimas_conexiones,
+    }
