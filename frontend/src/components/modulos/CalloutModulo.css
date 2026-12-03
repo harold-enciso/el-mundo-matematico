@@ -1,31 +1,43 @@
 .modulo-callout {
-  padding: 15px 18px;
+  padding: 16px 20px;
   border-radius: 10px;
+  border: 1px solid rgba(59, 130, 246, 0.28);
   border-left: 4px solid #3b82f6;
-  background: rgba(59, 130, 246, 0.1);
-  margin: 1.4rem 0;
+  background: rgba(59, 130, 246, 0.09);
+  margin: 1.45rem 0;
 }
 
 .modulo-callout.consejo {
-  border-left-color: #4ade80;
-  background: rgba(74, 222, 128, 0.1);
+  border-color: rgba(74, 222, 128, 0.28);
+  border-left: 4px solid #4ade80;
+  background: rgba(74, 222, 128, 0.09);
 }
 
 .modulo-callout.advertencia {
-  border-left-color: #f59e0b;
+  border-color: rgba(245, 158, 11, 0.32);
+  border-left: 4px solid #f59e0b;
   background: rgba(245, 158, 11, 0.1);
 }
 
 .callout-titulo {
-  margin: 0 0 8px 0;
-  font-size: 0.96rem;
+  margin: 0 0 10px 0;
+  font-size: 1.03rem;
   font-weight: 700;
-  color: #ffffff;
+  color: #60a5fa;
+  letter-spacing: 0.01em;
+}
+
+.modulo-callout.consejo .callout-titulo {
+  color: #4ade80;
+}
+
+.modulo-callout.advertencia .callout-titulo {
+  color: #fbbf24;
 }
 
 .callout-texto {
   margin: 0;
-  font-size: 0.94rem;
+  font-size: 0.95rem;
   color: #e2e8f0;
-  line-height: 1.65;
+  line-height: 1.66;
 }

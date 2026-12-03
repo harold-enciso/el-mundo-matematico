@@ -1,5 +1,5 @@
 import { useState, useEffect, useContext, useCallback } from "react";
-import { RotateCcw, Shuffle } from "lucide-react";
+import { HelpCircle, RotateCcw } from "lucide-react";
 import { UserContext } from "../../context/UserContext";
 import { TextoMatematico } from "./TextoMatematico";
 import "./CuestionarioModulo.css";
@@ -51,7 +51,6 @@ export function CuestionarioModulo({
     intento: 1,
   }));
 
-  // Cargar progreso guardado en localStorage cuando cambia el usuario o la pregunta
   useEffect(() => {
     try {
       const guardado = localStorage.getItem(storageKey);
@@ -104,7 +103,6 @@ export function CuestionarioModulo({
 
   const manejarReiniciar = () => {
     let nuevasOpciones = normalizarYBarajar();
-    // Si hay más de 1 opción, evita repetir exactamente el mismo orden anterior
     if (nuevasOpciones.length > 1) {
       const ordenAnterior = estado.opcionesMezcladas.map((o) => o.texto).join("|");
       let intentosMezcla = 0;
@@ -128,12 +126,18 @@ export function CuestionarioModulo({
     guardarEnStorage(nuevoEstado);
   };
 
+  const opcionElegida =
+    estado.indiceSeleccionado !== null
+      ? estado.opcionesMezcladas[estado.indiceSeleccionado]
+      : null;
+  const acerto = Boolean(opcionElegida?.esCorrecta);
+
   return (
     <div className="modulo-cuestionario">
       <div className="cuestionario-header">
         <span className="cuestionario-badge-practica">
-          <Shuffle size={13} />
-          <span>Práctica aleatoria</span>
+          <HelpCircle size={13} />
+          <span>Ejercicio de práctica</span>
         </span>
         {estado.intento > 1 && (
           <span className="cuestionario-intento">Intento #{estado.intento}</span>
@@ -154,7 +158,7 @@ export function CuestionarioModulo({
 
           return (
             <button
-              key={`intento-${estado.intento}-opcion-${index}`}
+              key={`intento-${estado.intento}-${opcion.texto.slice(0, 24)}-${index}`}
               type="button"
               className={claseBoton}
               disabled={estado.respondido}
@@ -168,6 +172,10 @@ export function CuestionarioModulo({
 
       {estado.respondido && (
         <div className="cuestionario-feedback">
+          <div className={`feedback-estado ${acerto ? "acierto" : "fallo"}`}>
+            {acerto ? "✓ ¡Respuesta correcta!" : "✕ Respuesta incorrecta"}
+          </div>
+
           {explicacion && (
             <div className="feedback-texto">
               <TextoMatematico contenido={explicacion} />
@@ -181,7 +189,7 @@ export function CuestionarioModulo({
               onClick={manejarReiniciar}
             >
               <RotateCcw size={15} />
-              <span>Practicar de nuevo</span>
+              <span>Intentar de nuevo</span>
             </button>
           </div>
         </div>
