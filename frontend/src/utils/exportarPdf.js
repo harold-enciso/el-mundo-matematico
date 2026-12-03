@@ -2,6 +2,22 @@ import html2pdf from "html2pdf.js";
 
 const MARGENES_A4_MM = [16, 15, 16, 15];
 
+const SELECTORES_EVITAR_CORTE = [
+  ".modulo-formula",
+  ".modulo-callout",
+  ".modulo-ejemplo",
+  ".modulo-cuestionario",
+  ".modulo-grafico",
+  ".curso-print-portada",
+  ".tema-header",
+  ".curso-print-tema-header",
+  ".texto-titulo",
+  ".texto-matematico-parrafo",
+  ".texto-matematico-lista li",
+  ".texto-matematico-bloque",
+  ".ejemplo-pasos li",
+];
+
 function sanitizarNombreArchivo(nombre) {
   const limpio = String(nombre || "guia-estudio")
     .normalize("NFD")
@@ -53,16 +69,8 @@ export async function descargarElementoComoPdf(elemento, nombreBase) {
     pagebreak: {
       mode: ["css", "legacy"],
       before: ".con-salto-pagina",
-      avoid: [
-        ".modulo-formula",
-        ".modulo-callout",
-        ".modulo-ejemplo",
-        ".modulo-cuestionario",
-        ".modulo-grafico",
-        ".curso-print-portada",
-        ".tema-header",
-        ".curso-print-tema-header",
-      ],
+      after: [".texto-titulo", ".tema-header", ".curso-print-tema-header"],
+      avoid: SELECTORES_EVITAR_CORTE,
     },
   };
 
