@@ -5,6 +5,7 @@ import {
   limpiarLatexMathLive,
   normalizarLatex,
   segmentarTextoAutoMath,
+  tokenizarFormatoInline,
 } from "../../utils/textoMatematicoParser";
 
 const SIMBOLOS_RAPIDOS = [
@@ -26,7 +27,7 @@ const SIMBOLOS_RAPIDOS = [
 const REGEX_DELIMITADORES =
   /(\$\$[\s\S]+?\$\$|\$(?!\s)[^$\n]+?(?<!\s)\$|\$[^$\s]\$)/g;
 
-function parsearContenidoInicial(texto) {
+function parsearTextoYMath(texto) {
   if (!texto) return [];
   const partes = String(texto).split(REGEX_DELIMITADORES);
 
@@ -40,6 +41,26 @@ function parsearContenidoInicial(texto) {
     }
     return segmentarTextoAutoMath(parte);
   });
+}
+
+function envolverFormatoSerializado(elemento, textoInterno) {
+  if (!textoInterno) return "";
+  const tag = elemento.tagName;
+  const estilo = elemento.style;
+
+  const esBold =
+    tag === "STRONG" ||
+    tag === "B" ||
+    estilo?.fontWeight === "bold" ||
+    Number(estilo?.fontWeight) >= 600;
+
+  const esUnderline =
+    tag === "U" || (estilo?.textDecoration || "").includes("underline");
+
+  let resultado = textoInterno;
+  if (esUnderline) resultado = `__${resultado}__`;
+  if (esBold) resultado = `**${resultado}**`;
+  return resultado;
 }
 
 function serializarNodo(nodo) {
@@ -60,7 +81,8 @@ function serializarNodo(nodo) {
   nodo.childNodes.forEach((hijo) => {
     interno += serializarNodo(hijo);
   });
-  return interno;
+
+  return envolverFormatoSerializado(nodo, interno);
 }
 
 function enfocarPosicionTrasEliminar(padre, prev) {
@@ -187,34 +209,68 @@ export default function CampoTextoConFormulas({
     [emitirCambio, salirDeMathField]
   );
 
+  const poblarNodoConTexto = useCallback(
+    (contenedorDestino, textoFuente) => {
+      const tokensFormato = tokenizarFormatoInline(textoFuente);
+
+      tokensFormato.forEach((tok) => {
+        if (tok.tipo === "negrita") {
+          const strong = document.createElement("strong");
+          poblarNodoConTexto(strong, tok.contenido);
+          contenedorDestino.appendChild(strong);
+          return;
+        }
+
+        if (tok.tipo === "subrayado") {
+          const u = document.createElement("u");
+          poblarNodoConTexto(u, tok.contenido);
+          contenedorDestino.appendChild(u);
+          return;
+        }
+
+        const segmentos = parsearTextoYMath(tok.contenido);
+        segmentos.forEach((seg) => {
+          if (seg.tipo === "math") {
+            const mf = crearElementoMathField(seg.valor);
+            contenedorDestino.appendChild(mf);
+            contenedorDestino.appendChild(document.createTextNode("\u200B"));
+            return;
+          }
+
+          const lineas = seg.valor.split("\n");
+          lineas.forEach((linea, idxLinea) => {
+            if (idxLinea > 0) {
+              contenedorDestino.appendChild(document.createElement("br"));
+            }
+            if (linea) {
+              contenedorDestino.appendChild(document.createTextNode(linea));
+            }
+          });
+        });
+      });
+    },
+    [crearElementoMathField]
+  );
+
   useEffect(() => {
     const el = editorRef.current;
     if (!el || valor === ultimoValorEmitidoRef.current) return;
 
     el.innerHTML = "";
-    const segmentos = parsearContenidoInicial(valor);
-
-    segmentos.forEach((seg) => {
-      if (seg.tipo === "math") {
-        const mf = crearElementoMathField(seg.valor);
-        el.appendChild(mf);
-        el.appendChild(document.createTextNode("\u200B"));
-        return;
-      }
-
-      const lineas = seg.valor.split("\n");
-      lineas.forEach((linea, idxLinea) => {
-        if (idxLinea > 0) {
-          el.appendChild(document.createElement("br"));
-        }
-        if (linea) {
-          el.appendChild(document.createTextNode(linea));
-        }
-      });
-    });
-
+    poblarNodoConTexto(el, valor);
     ultimoValorEmitidoRef.current = valor;
-  }, [valor, crearElementoMathField]);
+  }, [valor, poblarNodoConTexto]);
+
+  const aplicarFormatoTexto = (comando) => {
+    const el = editorRef.current;
+    if (!el) return;
+    if (mathFieldActivoRef.current && el.contains(mathFieldActivoRef.current)) {
+      return;
+    }
+    el.focus();
+    document.execCommand(comando, false, null);
+    emitirCambio();
+  };
 
   const insertarFormulaEnCursor = (plantillaLatex = "") => {
     const el = editorRef.current;
@@ -261,6 +317,18 @@ export default function CampoTextoConFormulas({
   const manejarKeyDownContenedor = (e) => {
     if (e.target && e.target.tagName === "MATH-FIELD") return;
 
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") {
+      e.preventDefault();
+      aplicarFormatoTexto("bold");
+      return;
+    }
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "u") {
+      e.preventDefault();
+      aplicarFormatoTexto("underline");
+      return;
+    }
+
     if (e.key === "$" || (e.ctrlKey && e.key.toLowerCase() === "m")) {
       e.preventDefault();
       insertarFormulaEnCursor("");
@@ -276,6 +344,34 @@ export default function CampoTextoConFormulas({
     <div className={`campo-hibrido-wrapper ${estaEnfocado ? "enfocado" : ""}`}>
       <div className="barra-campo-hibrido">
         <div className="grupo-botones-math-inline">
+          <button
+            type="button"
+            className="btn-formato-texto"
+            title="Negrita (Ctrl+B)"
+            aria-label="Negrita"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              aplicarFormatoTexto("bold");
+            }}
+          >
+            <strong>B</strong>
+          </button>
+
+          <button
+            type="button"
+            className="btn-formato-texto"
+            title="Subrayado (Ctrl+U)"
+            aria-label="Subrayado"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              aplicarFormatoTexto("underline");
+            }}
+          >
+            <u>U</u>
+          </button>
+
+          <span className="separador-barra-hibrida" />
+
           <button
             type="button"
             className="btn-insertar-math-inline"

@@ -41,10 +41,27 @@
   font-weight: 700;
 }
 
-.texto-matematico-termino {
-  color: var(--texto-matematico-termino, inherit);
+.texto-matematico-termino,
+.texto-matematico-negrita {
+  color: var(--texto-matematico-termino, #f8fafc);
   font-weight: 700;
   letter-spacing: 0.01em;
+}
+
+.pdf-guia-hoja .texto-matematico-termino,
+.pdf-guia-hoja .texto-matematico-negrita {
+  color: #0f172a;
+}
+
+.texto-matematico-subrayado {
+  text-decoration: underline;
+  text-decoration-color: #c084fc;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.pdf-guia-hoja .texto-matematico-subrayado {
+  text-decoration-color: #6d28d9;
 }
 
 .texto-matematico-inline {
