@@ -1,9 +1,9 @@
 .modulo-callout {
-  padding: 14px 18px;
-  border-radius: 8px;
-  border-left: 5px solid #3b82f6;
+  padding: 15px 18px;
+  border-radius: 10px;
+  border-left: 4px solid #3b82f6;
   background: rgba(59, 130, 246, 0.1);
-  margin-bottom: 1.25rem;
+  margin: 1.4rem 0;
 }
 
 .modulo-callout.consejo {
@@ -17,15 +17,15 @@
 }
 
 .callout-titulo {
-  margin: 0 0 6px 0;
-  font-size: 0.95rem;
+  margin: 0 0 8px 0;
+  font-size: 0.96rem;
   font-weight: 700;
   color: #ffffff;
 }
 
 .callout-texto {
   margin: 0;
-  font-size: 0.93rem;
+  font-size: 0.94rem;
   color: #e2e8f0;
-  line-height: 1.6;
+  line-height: 1.65;
 }

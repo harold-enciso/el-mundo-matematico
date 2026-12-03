@@ -1,17 +1,51 @@
 .texto-matematico-contenedor {
   font-style: normal;
   font-weight: 400;
-  line-height: 1.65;
+  line-height: 1.7;
   word-spacing: normal;
   letter-spacing: normal;
   overflow-wrap: break-word;
 }
 
+.texto-matematico-contenedor.inline {
+  line-height: inherit;
+}
+
+.texto-matematico-parrafo {
+  margin: 0 0 0.85rem 0;
+}
+
+.texto-matematico-parrafo:last-child {
+  margin-bottom: 0;
+}
+
+.texto-matematico-lista {
+  margin: 0.4rem 0 0.95rem 0;
+  padding-left: 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.texto-matematico-lista:last-child {
+  margin-bottom: 0;
+}
+
+.texto-matematico-lista li {
+  padding-left: 0.25rem;
+  line-height: 1.68;
+}
+
+.texto-matematico-lista li::marker {
+  color: #c084fc;
+  font-weight: 700;
+}
+
 .texto-matematico-inline {
   display: inline-block;
-  vertical-align: middle;
-  margin: 0 2px;
-  font-size: 1.04em;
+  vertical-align: baseline;
+  margin: 0 1px;
+  font-size: 1.03em;
 }
 
 .texto-matematico-bloque {
