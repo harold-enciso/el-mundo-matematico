@@ -27,34 +27,6 @@
   box-sizing: border-box;
 }
 
-/* Evitar cortes horizontales de líneas, ítems y encabezados entre páginas */
-.pdf-guia-hoja h1,
-.pdf-guia-hoja h2,
-.pdf-guia-hoja h3,
-.pdf-guia-hoja h4,
-.pdf-guia-hoja .texto-titulo,
-.pdf-guia-hoja .tema-header,
-.pdf-guia-hoja .curso-print-tema-header {
-  break-inside: avoid;
-  page-break-inside: avoid;
-  break-after: avoid;
-  page-break-after: avoid;
-}
-
-.pdf-guia-hoja .texto-matematico-parrafo,
-.pdf-guia-hoja .texto-matematico-lista li,
-.pdf-guia-hoja .texto-matematico-bloque,
-.pdf-guia-hoja .ejemplo-pasos li,
-.pdf-guia-hoja .modulo-formula,
-.pdf-guia-hoja .modulo-callout,
-.pdf-guia-hoja .modulo-ejemplo,
-.pdf-guia-hoja .modulo-cuestionario,
-.pdf-guia-hoja .modulo-grafico,
-.pdf-guia-hoja .curso-print-portada {
-  break-inside: avoid;
-  page-break-inside: avoid;
-}
-
 /* Encabezado de tema individual */
 .pdf-guia-hoja .tema-print-membrete {
   display: flex;
