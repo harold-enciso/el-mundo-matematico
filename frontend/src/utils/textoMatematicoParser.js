@@ -114,6 +114,92 @@ export function normalizarLatex(expr) {
   return balancearLlavesLatex(resultado).trim();
 }
 
+function avanzarDelimitadorMath(texto, indice) {
+  if (texto.startsWith("$$", indice)) {
+    const cierre = texto.indexOf("$$", indice + 2);
+    return cierre !== -1 ? cierre + 2 : -1;
+  }
+  if (texto[indice] === "$") {
+    for (let j = indice + 1; j < texto.length; j += 1) {
+      if (texto[j] === "\n") return -1;
+      if (texto[j] === "\\" && j + 1 < texto.length) {
+        j += 1;
+        continue;
+      }
+      if (texto[j] === "$") return j + 1;
+    }
+  }
+  return -1;
+}
+
+function buscarCierreMarcador(texto, desde, marcador) {
+  let cursor = desde;
+  while (cursor < texto.length) {
+    if (texto[cursor] === "\n") return -1;
+    if (texto[cursor] === "$") {
+      const finMath = avanzarDelimitadorMath(texto, cursor);
+      if (finMath !== -1) {
+        cursor = finMath;
+        continue;
+      }
+    }
+    if (texto.startsWith(marcador, cursor) && cursor > desde) {
+      return cursor;
+    }
+    cursor += 1;
+  }
+  return -1;
+}
+
+export function tokenizarFormatoInline(texto) {
+  if (!texto) return [];
+  const src = String(texto);
+  const tokens = [];
+  let bufferTexto = "";
+  let i = 0;
+
+  const volcarTexto = () => {
+    if (bufferTexto) {
+      tokens.push({ tipo: "texto", contenido: bufferTexto });
+      bufferTexto = "";
+    }
+  };
+
+  while (i < src.length) {
+    if (src[i] === "$") {
+      const finMath = avanzarDelimitadorMath(src, i);
+      if (finMath !== -1) {
+        bufferTexto += src.slice(i, finMath);
+        i = finMath;
+        continue;
+      }
+    }
+
+    const esNegrita = src.startsWith("**", i);
+    const esSubrayado = !esNegrita && src.startsWith("__", i);
+
+    if (esNegrita || esSubrayado) {
+      const marcador = esNegrita ? "**" : "__";
+      const cierre = buscarCierreMarcador(src, i + 2, marcador);
+      if (cierre !== -1) {
+        volcarTexto();
+        tokens.push({
+          tipo: esNegrita ? "negrita" : "subrayado",
+          contenido: src.slice(i + 2, cierre),
+        });
+        i = cierre + 2;
+        continue;
+      }
+    }
+
+    bufferTexto += src[i];
+    i += 1;
+  }
+
+  volcarTexto();
+  return tokens;
+}
+
 function limpiarPuntuacionExterna(token) {
   const matchInicio = /^([¿¡]+)/.exec(token);
   const prefijo = matchInicio ? matchInicio[1] : "";

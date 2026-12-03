@@ -5,6 +5,7 @@ import "./TextoMatematico.css";
 import {
   normalizarLatex,
   segmentarTextoAutoMath,
+  tokenizarFormatoInline,
 } from "../../utils/textoMatematicoParser";
 
 const REGEX_DELIMITADORES_MATH =
@@ -73,11 +74,38 @@ function renderizarParteDelimitada(parte, prefijoKey, idxParte) {
   });
 }
 
-function renderizarFragmentoInline(texto, prefijoKey) {
+function renderizarTextoYMath(texto, prefijoKey) {
   const partesDelimitadas = texto.split(REGEX_DELIMITADORES_MATH);
   return partesDelimitadas.flatMap((parte, idxParte) => {
     if (!parte) return [];
     return renderizarParteDelimitada(parte, prefijoKey, idxParte);
+  });
+}
+
+function renderizarFragmentoInline(texto, prefijoKey) {
+  const tokensFormato = tokenizarFormatoInline(texto);
+
+  return tokensFormato.map((tok, idxTok) => {
+    const keyActual = `${prefijoKey}-fmt-${idxTok}`;
+    if (tok.tipo === "negrita") {
+      return (
+        <strong key={keyActual} className="texto-matematico-negrita">
+          {renderizarFragmentoInline(tok.contenido, keyActual)}
+        </strong>
+      );
+    }
+    if (tok.tipo === "subrayado") {
+      return (
+        <u key={keyActual} className="texto-matematico-subrayado">
+          {renderizarFragmentoInline(tok.contenido, keyActual)}
+        </u>
+      );
+    }
+    return (
+      <Fragment key={keyActual}>
+        {renderizarTextoYMath(tok.contenido, keyActual)}
+      </Fragment>
+    );
   });
 }
 
