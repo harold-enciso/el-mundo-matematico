@@ -6,25 +6,46 @@ const MARGEN_INF_MM = 16;
 const MARGEN_IZQ_MM = 15;
 const ANCHO_A4_MM = 210;
 const ALTO_A4_MM = 297;
+const ANCHO_UTIL_MM = ANCHO_A4_MM - MARGEN_IZQ_MM - MARGEN_DER_MM;
+const ALTO_UTIL_MM = ALTO_A4_MM - MARGEN_SUP_MM - MARGEN_INF_MM;
+const FACTOR_SEGURIDAD_ALTURA = 0.93;
 const ESCALA_CANVAS = 2;
 
-const SELECTORES_BLOQUES_ATOMICOS = [
-  ".curso-print-portada",
-  ".tema-header",
-  ".curso-print-tema-header",
-  ".texto-titulo",
-  ".texto-matematico-parrafo",
-  ".texto-matematico-lista > li",
-  ".texto-matematico-bloque",
-  ".modulo-formula",
-  ".modulo-callout",
-  ".modulo-ejemplo",
-  ".ejemplo-enunciado",
-  ".ejemplo-pasos > li",
-  ".ejemplo-respuesta-final",
-  ".modulo-cuestionario",
-  ".modulo-grafico",
-].join(", ");
+const OPCIONES_HTML2CANVAS = {
+  scale: ESCALA_CANVAS,
+  useCORS: true,
+  backgroundColor: "#ffffff",
+  logging: false,
+  scrollX: 0,
+  scrollY: 0,
+};
+
+const OPCIONES_JSPDF = {
+  unit: "mm",
+  format: "a4",
+  orientation: "portrait",
+};
+
+const CLASES_UNIDAD_HOJA = [
+  "tema-print-membrete",
+  "tema-header",
+  "curso-print-portada",
+  "curso-print-tema-header",
+  "modulo-texto",
+  "modulo-formula",
+  "modulo-callout",
+  "modulo-ejemplo",
+  "modulo-cuestionario",
+  "modulo-grafico",
+];
+
+const SELECTOR_UNIDADES_INTERNAS = CLASES_UNIDAD_HOJA.map((c) => `.${c}`).join(", ");
+
+const CLASES_MANTENER_CON_SIGUIENTE = new Set([
+  "tema-print-membrete",
+  "tema-header",
+  "curso-print-tema-header",
+]);
 
 function sanitizarNombreArchivo(nombre) {
   const limpio = String(nombre || "guia-estudio")
@@ -37,10 +58,27 @@ function sanitizarNombreArchivo(nombre) {
   return limpio || "guia_estudio";
 }
 
-async function esperarFuentesYRender() {
+async function esperarImagenes(contenedor) {
+  const imagenes = Array.from(contenedor.querySelectorAll("img"));
+  const pendientes = imagenes.filter((img) => !img.complete);
+  if (pendientes.length === 0) return;
+
+  await Promise.all(
+    pendientes.map(
+      (img) =>
+        new Promise((resolve) => {
+          img.addEventListener("load", resolve, { once: true });
+          img.addEventListener("error", resolve, { once: true });
+        })
+    )
+  );
+}
+
+async function esperarFuentesYRender(contenedor) {
   if (document.fonts?.ready) {
     await document.fonts.ready;
   }
+  await esperarImagenes(contenedor);
   await new Promise((resolve) => {
     requestAnimationFrame(() => {
       setTimeout(resolve, 180);
@@ -48,105 +86,342 @@ async function esperarFuentesYRender() {
   });
 }
 
-function calcularAltoPaginaCssExacto(anchoContenedor) {
-  const anchoUtilMm = ANCHO_A4_MM - MARGEN_IZQ_MM - MARGEN_DER_MM;
-  const altoUtilMm = ALTO_A4_MM - MARGEN_SUP_MM - MARGEN_INF_MM;
-  const anchoCanvas = Math.round(anchoContenedor * ESCALA_CANVAS);
-  const altoPaginaCanvas = Math.floor((anchoCanvas * altoUtilMm) / anchoUtilMm);
-  return altoPaginaCanvas / ESCALA_CANVAS;
+function medirMilimetrosEnPx(mm) {
+  const sonda = document.createElement("div");
+  sonda.style.position = "fixed";
+  sonda.style.left = "-12000px";
+  sonda.style.top = "0";
+  sonda.style.width = `${mm}mm`;
+  sonda.style.height = "1px";
+  document.body.appendChild(sonda);
+  const px = sonda.getBoundingClientRect().width;
+  sonda.remove();
+  return px;
 }
 
-function esEncabezadoProtegido(el) {
-  return (
-    el.classList.contains("texto-titulo") ||
-    el.classList.contains("tema-header") ||
-    el.classList.contains("curso-print-tema-header")
+function esUnidadHoja(nodo) {
+  return CLASES_UNIDAD_HOJA.some((clase) => nodo.classList.contains(clase));
+}
+
+function esContenedorEstructural(nodo) {
+  if (nodo.classList.contains("tema-bloques-lista")) return true;
+  if (esUnidadHoja(nodo)) return false;
+  return Boolean(nodo.querySelector(SELECTOR_UNIDADES_INTERNAS));
+}
+
+function debeMantenerConSiguiente(nodo) {
+  return Array.from(nodo.classList).some((clase) =>
+    CLASES_MANTENER_CON_SIGUIENTE.has(clase)
   );
 }
 
-function obtenerReservaInferior(el) {
-  if (
-    el.classList.contains("ejemplo-enunciado") ||
-    el.classList.contains("ejemplo-respuesta-final") ||
-    el.closest(".ejemplo-pasos")
-  ) {
-    return 24;
+function extraerUnidadesDeModuloTexto(moduloTexto, saltoInicial, estadoExtraccion) {
+  estadoExtraccion.moduloSeq += 1;
+  const moduloId = estadoExtraccion.moduloSeq;
+  const resultado = [];
+  let saltoPendiente = saltoInicial;
+
+  const tituloEl = moduloTexto.querySelector(":scope > .texto-titulo");
+  if (tituloEl) {
+    resultado.push({
+      tipo: "texto_titulo",
+      moduloId,
+      nodo: tituloEl,
+      saltoAntes: saltoPendiente,
+      mantenerConSiguiente: true,
+    });
+    saltoPendiente = false;
   }
-  return 10;
+
+  const contenedorMath = moduloTexto.querySelector(".texto-matematico-contenedor");
+  if (!contenedorMath) return resultado;
+
+  for (const hijo of Array.from(contenedorMath.children)) {
+    const tag = hijo.tagName.toLowerCase();
+    if (tag === "ul" || tag === "ol") {
+      estadoExtraccion.listaSeq += 1;
+      const listaId = estadoExtraccion.listaSeq;
+      const items = Array.from(hijo.children);
+
+      items.forEach((item, idxItem) => {
+        resultado.push({
+          tipo: "texto_lista_item",
+          moduloId,
+          listaId,
+          tagLista: tag,
+          claseLista: hijo.className,
+          indiceEnLista: idxItem,
+          nodo: item,
+          saltoAntes: saltoPendiente,
+          mantenerConSiguiente: false,
+        });
+        saltoPendiente = false;
+      });
+    } else {
+      resultado.push({
+        tipo: "texto_bloque",
+        moduloId,
+        nodo: hijo,
+        saltoAntes: saltoPendiente,
+        mantenerConSiguiente: false,
+      });
+      saltoPendiente = false;
+    }
+  }
+
+  return resultado;
 }
 
-function debeSaltarAPaginaSiguiente(el, posicionEnPagina, altoElemento, altoPaginaPx) {
-  const reservaInferior = obtenerReservaInferior(el);
-  const limiteUtil = altoPaginaPx - reservaInferior;
+function extraerUnidadesRecursivo(contenedor, unidades, estadoExtraccion, saltoHeredado) {
+  let saltoParaPrimero = saltoHeredado;
 
-  if (el.classList.contains("con-salto-pagina") && posicionEnPagina > 10) {
-    return true;
-  }
+  for (const hijo of Array.from(contenedor.children)) {
+    const saltoPropio = hijo.classList.contains("con-salto-pagina");
+    const saltoEfectivo = saltoParaPrimero || saltoPropio;
 
-  if (posicionEnPagina <= 8) {
-    return false;
-  }
-
-  // Si un ejemplo resuelto completo supera el alto de una hoja, paginar sus ítems internos
-  if (el.classList.contains("modulo-ejemplo") && altoElemento > limiteUtil) {
-    return false;
-  }
-
-  // Evitar que un título quede solo al final de la hoja sin su primer párrafo
-  if (esEncabezadoProtegido(el) && posicionEnPagina + altoElemento + 95 > limiteUtil) {
-    return true;
-  }
-
-  return posicionEnPagina + altoElemento > limiteUtil;
-}
-
-function insertarEspaciadorSalto(el, alturaPx) {
-  const espaciador = document.createElement("div");
-  espaciador.dataset.pdfSpacer = "true";
-  espaciador.style.display = "block";
-  espaciador.style.width = "100%";
-  espaciador.style.height = `${alturaPx}px`;
-  espaciador.style.margin = "0";
-  espaciador.style.padding = "0";
-  espaciador.style.pointerEvents = "none";
-  el.parentNode.insertBefore(espaciador, el);
-  return espaciador;
-}
-
-function aplicarSaltosDePaginaInteligentes(contenedor) {
-  const anchoContenedor = contenedor.getBoundingClientRect().width || 680;
-  const altoPaginaPx = calcularAltoPaginaCssExacto(anchoContenedor);
-  const candidatos = Array.from(contenedor.querySelectorAll(SELECTORES_BLOQUES_ATOMICOS));
-  const espaciadoresCreados = [];
-
-  for (const el of candidatos) {
-    if (!el.parentNode) continue;
-
-    const rectContenedor = contenedor.getBoundingClientRect();
-    const rectEl = el.getBoundingClientRect();
-    const altoElemento = rectEl.height;
-
-    if (altoElemento <= 0) continue;
-
-    const topRelativo = rectEl.top - rectContenedor.top;
-    const indicePagina = Math.floor(topRelativo / altoPaginaPx);
-    const posicionEnPagina = topRelativo - indicePagina * altoPaginaPx;
-
-    if (!debeSaltarAPaginaSiguiente(el, posicionEnPagina, altoElemento, altoPaginaPx)) {
+    if (esContenedorEstructural(hijo)) {
+      const cantidadAntes = unidades.length;
+      extraerUnidadesRecursivo(hijo, unidades, estadoExtraccion, saltoEfectivo);
+      if (unidades.length > cantidadAntes) {
+        saltoParaPrimero = false;
+      }
       continue;
     }
 
-    const desplazamiento = Math.ceil(altoPaginaPx - posicionEnPagina + 4);
-    espaciadoresCreados.push(insertarEspaciadorSalto(el, desplazamiento));
-  }
+    if (hijo.classList.contains("modulo-texto")) {
+      const extraidas = extraerUnidadesDeModuloTexto(hijo, saltoEfectivo, estadoExtraccion);
+      unidades.push(...extraidas);
+      if (extraidas.length > 0) {
+        saltoParaPrimero = false;
+      }
+      continue;
+    }
 
-  return espaciadoresCreados;
+    unidades.push({
+      tipo: "nodo",
+      nodo: hijo,
+      saltoAntes: saltoEfectivo,
+      mantenerConSiguiente: debeMantenerConSiguiente(hijo),
+    });
+    saltoParaPrimero = false;
+  }
 }
 
-function limpiarEspaciadores(espaciadores) {
-  for (const nodo of espaciadores) {
-    nodo.remove();
+function agruparUnidadesIndivisibles(unidades) {
+  const grupos = [];
+  let i = 0;
+
+  while (i < unidades.length) {
+    const grupo = [unidades[i]];
+    while (unidades[i].mantenerConSiguiente && i + 1 < unidades.length) {
+      i += 1;
+      if (unidades[i].saltoAntes) {
+        i -= 1;
+        break;
+      }
+      grupo.push(unidades[i]);
+    }
+    grupos.push(grupo);
+    i += 1;
   }
+
+  return grupos;
+}
+
+function crearContextoTextoVacio() {
+  return {
+    moduloId: null,
+    moduloEl: null,
+    contenidoEl: null,
+    contenedorMathEl: null,
+    listaId: null,
+    listaEl: null,
+  };
+}
+
+function crearPaginaContenedor() {
+  const pagina = document.createElement("div");
+  pagina.className = "pdf-guia-hoja";
+  return pagina;
+}
+
+function asegurarContenedorTexto(pagina, moduloId, contextoTexto, nodosInsertados) {
+  if (contextoTexto.moduloId === moduloId && contextoTexto.moduloEl) {
+    return;
+  }
+
+  const moduloEl = document.createElement("div");
+  moduloEl.className = "modulo-texto";
+
+  const contenidoEl = document.createElement("div");
+  contenidoEl.className = "texto-contenido";
+
+  const contenedorMathEl = document.createElement("div");
+  contenedorMathEl.className = "texto-matematico-contenedor";
+
+  contenidoEl.appendChild(contenedorMathEl);
+  moduloEl.appendChild(contenidoEl);
+  pagina.appendChild(moduloEl);
+
+  nodosInsertados.push(moduloEl);
+  contextoTexto.moduloId = moduloId;
+  contextoTexto.moduloEl = moduloEl;
+  contextoTexto.contenidoEl = contenidoEl;
+  contextoTexto.contenedorMathEl = contenedorMathEl;
+  contextoTexto.listaId = null;
+  contextoTexto.listaEl = null;
+}
+
+function agregarUnidadAPagina(pagina, unidad, contextoTexto, nodosInsertados) {
+  const clon = unidad.nodo.cloneNode(true);
+
+  if (unidad.tipo === "nodo") {
+    pagina.appendChild(clon);
+    nodosInsertados.push(clon);
+    Object.assign(contextoTexto, crearContextoTextoVacio());
+    return;
+  }
+
+  asegurarContenedorTexto(pagina, unidad.moduloId, contextoTexto, nodosInsertados);
+
+  if (unidad.tipo === "texto_titulo") {
+    contextoTexto.moduloEl.insertBefore(clon, contextoTexto.contenidoEl);
+    nodosInsertados.push(clon);
+    contextoTexto.listaId = null;
+    contextoTexto.listaEl = null;
+    return;
+  }
+
+  if (unidad.tipo === "texto_bloque") {
+    contextoTexto.contenedorMathEl.appendChild(clon);
+    nodosInsertados.push(clon);
+    contextoTexto.listaId = null;
+    contextoTexto.listaEl = null;
+    return;
+  }
+
+  if (contextoTexto.listaId !== unidad.listaId || !contextoTexto.listaEl) {
+    const listaEl = document.createElement(unidad.tagLista);
+    listaEl.className = unidad.claseLista;
+    if (unidad.tagLista === "ol") {
+      listaEl.start = unidad.indiceEnLista + 1;
+    }
+    contextoTexto.contenedorMathEl.appendChild(listaEl);
+    nodosInsertados.push(listaEl);
+    contextoTexto.listaId = unidad.listaId;
+    contextoTexto.listaEl = listaEl;
+  }
+
+  contextoTexto.listaEl.appendChild(clon);
+  nodosInsertados.push(clon);
+}
+
+function insertarGrupoEnPagina(pagina, grupo, contextoTexto) {
+  const nodosInsertados = [];
+  for (const unidad of grupo) {
+    agregarUnidadAPagina(pagina, unidad, contextoTexto, nodosInsertados);
+  }
+  return nodosInsertados;
+}
+
+function revertirNodosInsertados(nodosInsertados) {
+  for (let i = nodosInsertados.length - 1; i >= 0; i -= 1) {
+    nodosInsertados[i].remove();
+  }
+}
+
+function construirPaginasFisicas(elementoOrigen) {
+  const hostPaginas = document.createElement("div");
+  hostPaginas.className = "pdf-offscreen-host";
+  hostPaginas.style.width = `${ANCHO_UTIL_MM}mm`;
+  document.body.appendChild(hostPaginas);
+
+  const altoMaximoPaginaPx = medirMilimetrosEnPx(ALTO_UTIL_MM) * FACTOR_SEGURIDAD_ALTURA;
+  const unidades = [];
+  extraerUnidadesRecursivo(elementoOrigen, unidades, { moduloSeq: 0, listaSeq: 0 }, false);
+  const grupos = agruparUnidadesIndivisibles(unidades);
+
+  const paginas = [];
+  let paginaActual = crearPaginaContenedor();
+  let contextoTexto = crearContextoTextoVacio();
+  hostPaginas.appendChild(paginaActual);
+
+  const abrirNuevaPagina = () => {
+    paginas.push(paginaActual);
+    paginaActual = crearPaginaContenedor();
+    contextoTexto = crearContextoTextoVacio();
+    hostPaginas.appendChild(paginaActual);
+  };
+
+  for (const grupo of grupos) {
+    const paginaTieneContenido = paginaActual.childNodes.length > 0;
+    if (grupo[0].saltoAntes && paginaTieneContenido) {
+      abrirNuevaPagina();
+    }
+
+    const estabaVacia = paginaActual.childNodes.length === 0;
+    const respaldoContexto = { ...contextoTexto };
+    const nodosInsertados = insertarGrupoEnPagina(paginaActual, grupo, contextoTexto);
+    const alturaPagina = paginaActual.getBoundingClientRect().height;
+
+    if (!estabaVacia && alturaPagina > altoMaximoPaginaPx) {
+      revertirNodosInsertados(nodosInsertados);
+      contextoTexto = respaldoContexto;
+      abrirNuevaPagina();
+      insertarGrupoEnPagina(paginaActual, grupo, contextoTexto);
+    }
+  }
+
+  if (paginaActual.childNodes.length > 0) {
+    paginas.push(paginaActual);
+  }
+
+  return { hostPaginas, paginas };
+}
+
+async function crearInstanciaJsPdf() {
+  const nodoSemilla = document.createElement("div");
+  nodoSemilla.style.width = "10px";
+  nodoSemilla.style.height = "10px";
+  nodoSemilla.style.backgroundColor = "#ffffff";
+
+  return html2pdf()
+    .set({
+      margin: 0,
+      html2canvas: { scale: 1, backgroundColor: "#ffffff", logging: false },
+      jsPDF: OPCIONES_JSPDF,
+    })
+    .from(nodoSemilla)
+    .toPdf()
+    .get("pdf");
+}
+
+async function renderizarPaginaEnCanvas(pagina) {
+  return html2pdf()
+    .set({
+      margin: [MARGEN_SUP_MM, MARGEN_DER_MM, MARGEN_INF_MM, MARGEN_IZQ_MM],
+      html2canvas: OPCIONES_HTML2CANVAS,
+      jsPDF: OPCIONES_JSPDF,
+    })
+    .from(pagina)
+    .toCanvas()
+    .get("canvas");
+}
+
+function dibujarCanvasEnHojaPdf(pdf, canvas) {
+  const imgData = canvas.toDataURL("image/jpeg", 0.96);
+  let anchoDibujoMm = ANCHO_UTIL_MM;
+  let altoDibujoMm = (canvas.height * ANCHO_UTIL_MM) / canvas.width;
+  let xMm = MARGEN_IZQ_MM;
+
+  if (altoDibujoMm > ALTO_UTIL_MM) {
+    const factorEscala = ALTO_UTIL_MM / altoDibujoMm;
+    altoDibujoMm = ALTO_UTIL_MM;
+    anchoDibujoMm = ANCHO_UTIL_MM * factorEscala;
+    xMm = MARGEN_IZQ_MM + (ANCHO_UTIL_MM - anchoDibujoMm) / 2;
+  }
+
+  pdf.addImage(imgData, "JPEG", xMm, MARGEN_SUP_MM, anchoDibujoMm, altoDibujoMm);
 }
 
 export async function descargarElementoComoPdf(elemento, nombreBase) {
@@ -154,36 +429,29 @@ export async function descargarElementoComoPdf(elemento, nombreBase) {
     throw new Error("No se encontró el contenedor de la guía para exportar.");
   }
 
-  await esperarFuentesYRender();
+  await esperarFuentesYRender(elemento);
 
   const nombreArchivo = `${sanitizarNombreArchivo(nombreBase)}.pdf`;
-  const espaciadores = aplicarSaltosDePaginaInteligentes(elemento);
-
-  const opciones = {
-    margin: [MARGEN_SUP_MM, MARGEN_DER_MM, MARGEN_INF_MM, MARGEN_IZQ_MM],
-    filename: nombreArchivo,
-    image: { type: "jpeg", quality: 0.96 },
-    html2canvas: {
-      scale: ESCALA_CANVAS,
-      useCORS: true,
-      backgroundColor: "#ffffff",
-      logging: false,
-      scrollX: 0,
-      scrollY: 0,
-    },
-    jsPDF: {
-      unit: "mm",
-      format: "a4",
-      orientation: "portrait",
-    },
-    pagebreak: {
-      mode: ["css"],
-    },
-  };
+  const { hostPaginas, paginas } = construirPaginasFisicas(elemento);
 
   try {
-    await html2pdf().set(opciones).from(elemento).save();
+    if (paginas.length === 0) {
+      throw new Error("No hay contenido disponible para exportar.");
+    }
+
+    const pdf = await crearInstanciaJsPdf();
+    pdf.setPage(1);
+
+    for (let i = 0; i < paginas.length; i += 1) {
+      const canvas = await renderizarPaginaEnCanvas(paginas[i]);
+      if (i > 0) {
+        pdf.addPage();
+      }
+      dibujarCanvasEnHojaPdf(pdf, canvas);
+    }
+
+    pdf.save(nombreArchivo);
   } finally {
-    limpiarEspaciadores(espaciadores);
+    hostPaginas.remove();
   }
 }
