@@ -2,22 +2,27 @@
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 10px;
-  padding: 18px;
+  padding: 14px 16px;
   text-align: center;
-  margin-bottom: 1.25rem;
+  margin: 1.25rem 0;
   max-width: 100%;
   box-sizing: border-box;
 }
 
 .formula-expresion {
-  font-size: 1.15rem;
-  font-weight: 700;
+  font-size: 1rem;
+  font-weight: 600;
   color: #4ade80;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   overflow-x: auto;
   overflow-y: hidden;
   max-width: 100%;
-  padding: 8px 0;
+  padding: 4px 2px;
+}
+
+.formula-expresion .katex-display {
+  margin: 0.35em 0;
+  font-size: 1.05em;
 }
 
 .formula-expresion::-webkit-scrollbar {
@@ -30,7 +35,9 @@
 }
 
 .formula-explicacion {
-  margin: 6px 0 0 0;
+  margin: 8px 0 0 0;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
   font-size: 0.9rem;
   color: #cbd5e1;
   line-height: 1.55;

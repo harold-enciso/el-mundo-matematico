@@ -1,20 +1,21 @@
 .modulo-ejemplo {
-  background: rgba(23, 11, 48, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(23, 11, 48, 0.65);
+  border: 1px solid rgba(168, 85, 247, 0.24);
   border-radius: 10px;
   padding: 18px 20px;
-  margin-bottom: 1.25rem;
+  margin: 1.35rem 0;
   font-style: normal;
 }
 
 .ejemplo-tag {
   display: inline-block;
-  background: #a855f7;
-  color: #ffffff;
-  font-size: 0.75rem;
+  background: rgba(168, 85, 247, 0.22);
+  color: #d8b4fe;
+  border: 1px solid rgba(168, 85, 247, 0.45);
+  font-size: 0.74rem;
   font-weight: 700;
-  padding: 3px 9px;
-  border-radius: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   margin-bottom: 10px;
@@ -27,29 +28,32 @@
   font-style: normal;
   margin: 0 0 14px 0;
   text-align: left;
-  line-height: 1.65;
+  line-height: 1.68;
 }
 
 .ejemplo-toggle-btn {
-  background: transparent;
-  border: 1px solid #4ade80;
+  background: rgba(74, 222, 128, 0.08);
+  border: 1px solid rgba(74, 222, 128, 0.5);
   color: #4ade80;
-  padding: 8px 14px;
-  border-radius: 6px;
+  padding: 8px 15px;
+  border-radius: 7px;
   cursor: pointer;
   font-size: 0.85rem;
   font-weight: 600;
-  transition: all 0.2s ease;
+  transition: background 0.2s ease, border-color 0.2s ease;
 }
 
 .ejemplo-toggle-btn:hover {
-  background: rgba(74, 222, 128, 0.15);
+  background: rgba(74, 222, 128, 0.18);
+  border-color: #4ade80;
 }
 
 .ejemplo-solucion-box {
   margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 14px 16px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
 }
 
 .ejemplo-solucion-box.colapsado {
@@ -65,15 +69,20 @@
   line-height: 1.7;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
+}
+
+.ejemplo-pasos li::marker {
+  color: #4ade80;
+  font-weight: 700;
 }
 
 .ejemplo-respuesta-final {
   margin-top: 14px;
   padding: 10px 14px;
-  background: rgba(74, 222, 128, 0.1);
-  border: 1px solid rgba(74, 222, 128, 0.3);
-  border-radius: 6px;
+  background: rgba(74, 222, 128, 0.12);
+  border: 1px solid rgba(74, 222, 128, 0.35);
+  border-radius: 7px;
   color: #4ade80;
   font-size: 0.95rem;
   font-style: normal;

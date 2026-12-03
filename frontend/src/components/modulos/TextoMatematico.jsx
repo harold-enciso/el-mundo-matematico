@@ -70,6 +70,33 @@ function limpiarPrefijoLista(linea) {
   return linea.trim().replace(/^([-•]|\d+[.)])\s+/, "");
 }
 
+function dividirTerminoClave(textoItem) {
+  const match = /^([^:]{2,65}):\s+([\s\S]+)$/.exec(textoItem);
+  if (!match) return null;
+
+  const prefijo = match[1];
+  const cantidadDolares = (prefijo.match(/\$/g) || []).length;
+  if (cantidadDolares % 2 !== 0) return null;
+
+  return { termino: prefijo, descripcion: match[2] };
+}
+
+function renderizarContenidoItem(item, prefijoKey) {
+  const partesClave = dividirTerminoClave(item);
+  if (!partesClave) {
+    return renderizarFragmentoInline(item, prefijoKey);
+  }
+
+  return (
+    <>
+      <strong className="texto-matematico-termino">
+        {renderizarFragmentoInline(`${partesClave.termino}:`, `${prefijoKey}-key`)}
+      </strong>{" "}
+      {renderizarFragmentoInline(partesClave.descripcion, `${prefijoKey}-val`)}
+    </>
+  );
+}
+
 function renderizarBloqueEstructurado(texto) {
   const lineas = texto.split(/\r?\n/);
   const elementos = [];
@@ -93,8 +120,8 @@ function renderizarBloqueEstructurado(texto) {
       elementos.push(
         <ul key={`ul-${inicio}`} className="texto-matematico-lista">
           {items.map((item, idxItem) => (
-            <li key={`ul-${inicio}-li-${idxItem}`}>
-              {renderizarFragmentoInline(item, `ul-${inicio}-${idxItem}`)}
+            <li key={`ul-${inicio}-${item.slice(0, 20)}-${idxItem}`}>
+              {renderizarContenidoItem(item, `ul-${inicio}-${idxItem}`)}
             </li>
           ))}
         </ul>
@@ -112,8 +139,8 @@ function renderizarBloqueEstructurado(texto) {
       elementos.push(
         <ol key={`ol-${inicio}`} className="texto-matematico-lista ordenada">
           {items.map((item, idxItem) => (
-            <li key={`ol-${inicio}-li-${idxItem}`}>
-              {renderizarFragmentoInline(item, `ol-${inicio}-${idxItem}`)}
+            <li key={`ol-${inicio}-${item.slice(0, 20)}-${idxItem}`}>
+              {renderizarContenidoItem(item, `ol-${inicio}-${idxItem}`)}
             </li>
           ))}
         </ol>
