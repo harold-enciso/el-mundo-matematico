@@ -6,12 +6,12 @@
   display: none;
 }
 
-/* Lienzo fuera de pantalla para captura directa con html2pdf sin parpadeos */
+/* Lienzo fuera de pantalla con ancho exacto A4 útil (210mm - 30mm márgenes) */
 .pdf-offscreen-host {
   position: fixed;
   left: -12000px;
   top: 0;
-  width: 680px;
+  width: 180mm;
   background-color: #ffffff;
   color: #0f172a;
   z-index: -1;
@@ -19,6 +19,7 @@
 }
 
 .pdf-guia-hoja {
+  display: flow-root;
   width: 100%;
   background-color: #ffffff;
   color: #0f172a;
