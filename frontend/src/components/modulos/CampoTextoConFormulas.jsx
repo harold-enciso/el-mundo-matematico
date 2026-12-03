@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import "mathlive";
 import "./CampoTextoConFormulas.css";
 import {
+  limpiarLatexMathLive,
   normalizarLatex,
   segmentarTextoAutoMath,
 } from "../../utils/textoMatematicoParser";
@@ -22,9 +23,12 @@ const SIMBOLOS_RAPIDOS = [
   { etiqueta: "θ", titulo: "Theta", latex: "\\theta " },
 ];
 
+const REGEX_DELIMITADORES =
+  /(\$\$[\s\S]+?\$\$|\$(?!\s)[^$\n]+?(?<!\s)\$|\$[^$\s]\$)/g;
+
 function parsearContenidoInicial(texto) {
   if (!texto) return [];
-  const partes = String(texto).split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g);
+  const partes = String(texto).split(REGEX_DELIMITADORES);
 
   return partes.flatMap((parte) => {
     if (!parte) return [];
@@ -38,35 +42,41 @@ function parsearContenidoInicial(texto) {
   });
 }
 
-
-
-function limpiarLatexMathLive(raw) {
-  return raw
-    .replace(/\\placeholder\{[^}]*\}/g, "")
-    .replace(/\\exponentialE/g, "e")
-    .replace(/\\imaginaryI/g, "i")
-    .replace(/\\differentialD/g, "d");
-}
-
 function serializarNodo(nodo) {
   if (nodo.nodeType === Node.TEXT_NODE) {
-    return (nodo.textContent || "").replace(/\u200B/g, "");
+    return (nodo.textContent || "").replaceAll("\u200B", "");
   }
-  if (nodo.nodeType === Node.ELEMENT_NODE) {
-    if (nodo.tagName === "MATH-FIELD") {
-      const latex = limpiarLatexMathLive(nodo.value || "").trim();
-      return latex ? `$${latex}$` : "";
-    }
-    if (nodo.tagName === "BR") {
-      return "\n";
-    }
-    let interno = "";
-    nodo.childNodes.forEach((hijo) => {
-      interno += serializarNodo(hijo);
-    });
-    return interno;
+  if (nodo.nodeType !== Node.ELEMENT_NODE) return "";
+
+  if (nodo.tagName === "MATH-FIELD") {
+    const latex = limpiarLatexMathLive(nodo.value || "").trim();
+    return latex ? `$${latex}$` : "";
   }
-  return "";
+  if (nodo.tagName === "BR") {
+    return "\n";
+  }
+
+  let interno = "";
+  nodo.childNodes.forEach((hijo) => {
+    interno += serializarNodo(hijo);
+  });
+  return interno;
+}
+
+function enfocarPosicionTrasEliminar(padre, prev) {
+  if (!padre) return;
+  padre.focus();
+  const sel = window.getSelection();
+  if (!sel) return;
+  const rango = document.createRange();
+  if (prev && prev.nodeType === Node.TEXT_NODE) {
+    rango.setStart(prev, prev.textContent.length);
+  } else {
+    rango.selectNodeContents(padre);
+    rango.collapse(false);
+  }
+  sel.removeAllRanges();
+  sel.addRange(rango);
 }
 
 export default function CampoTextoConFormulas({
@@ -108,13 +118,13 @@ export default function CampoTextoConFormulas({
 
     contenedor.focus();
     const seleccion = window.getSelection();
+    if (!seleccion) return;
     const rango = document.createRange();
 
     if (direccion === "backward") {
       rango.setStartBefore(mf);
       rango.collapse(true);
     } else {
-      // Asegura un nodo de texto después del math-field para colocar el cursor cómodo
       let siguiente = mf.nextSibling;
       if (!siguiente || siguiente.nodeType !== Node.TEXT_NODE) {
         siguiente = document.createTextNode("\u200B");
@@ -133,7 +143,7 @@ export default function CampoTextoConFormulas({
     (latexInicial = "") => {
       const mf = document.createElement("math-field");
       mf.className = "math-inline-embed";
-      mf.value = latexInicial;
+      mf.value = normalizarLatex(latexInicial);
 
       mf.addEventListener("focus", () => {
         mathFieldActivoRef.current = mf;
@@ -147,41 +157,27 @@ export default function CampoTextoConFormulas({
         emitirCambio();
       });
 
-      mf.addEventListener("input", () => {
-        emitirCambio();
-      });
+      mf.addEventListener("input", emitirCambio);
 
-      // Salir de la fórmula con flechas izquierda/derecha igual que en Word
       mf.addEventListener("move-out", (ev) => {
         ev.preventDefault();
         salirDeMathField(mf, ev.detail?.direction || "forward");
       });
 
-      // Salir con Enter o Escape, o borrar cajita si está vacía con Backspace
       mf.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter" || ev.key === "Escape") {
           ev.preventDefault();
           ev.stopPropagation();
           salirDeMathField(mf, "forward");
-        } else if (ev.key === "Backspace" && !mf.value) {
+          return;
+        }
+        if (ev.key === "Backspace" && !mf.value) {
           ev.preventDefault();
           ev.stopPropagation();
           const padre = mf.parentNode;
           const prev = mf.previousSibling;
           mf.remove();
-          if (padre) {
-            padre.focus();
-            const sel = window.getSelection();
-            const rango = document.createRange();
-            if (prev && prev.nodeType === Node.TEXT_NODE) {
-              rango.setStart(prev, prev.textContent.length);
-            } else {
-              rango.selectNodeContents(padre);
-              rango.collapse(false);
-            }
-            sel.removeAllRanges();
-            sel.addRange(rango);
-          }
+          enfocarPosicionTrasEliminar(padre, prev);
           emitirCambio();
         }
       });
@@ -191,11 +187,9 @@ export default function CampoTextoConFormulas({
     [emitirCambio, salirDeMathField]
   );
 
-  // Poblar el DOM inicial o cuando cambia el valor externamente
   useEffect(() => {
     const el = editorRef.current;
-    if (!el) return;
-    if (valor === ultimoValorEmitidoRef.current) return;
+    if (!el || valor === ultimoValorEmitidoRef.current) return;
 
     el.innerHTML = "";
     const segmentos = parsearContenidoInicial(valor);
@@ -205,28 +199,27 @@ export default function CampoTextoConFormulas({
         const mf = crearElementoMathField(seg.valor);
         el.appendChild(mf);
         el.appendChild(document.createTextNode("\u200B"));
-      } else {
-        const lineas = seg.valor.split("\n");
-        lineas.forEach((linea, idxLinea) => {
-          if (idxLinea > 0) {
-            el.appendChild(document.createElement("br"));
-          }
-          if (linea) {
-            el.appendChild(document.createTextNode(linea));
-          }
-        });
+        return;
       }
+
+      const lineas = seg.valor.split("\n");
+      lineas.forEach((linea, idxLinea) => {
+        if (idxLinea > 0) {
+          el.appendChild(document.createElement("br"));
+        }
+        if (linea) {
+          el.appendChild(document.createTextNode(linea));
+        }
+      });
     });
 
     ultimoValorEmitidoRef.current = valor;
   }, [valor, crearElementoMathField]);
 
-  // Inserta una nueva cajita de fórmula visual en la posición exacta del cursor
   const insertarFormulaEnCursor = (plantillaLatex = "") => {
     const el = editorRef.current;
     if (!el) return;
 
-    // Si ya estamos dentro de una cajita math-field, inserta el símbolo ahí mismo
     if (mathFieldActivoRef.current && el.contains(mathFieldActivoRef.current)) {
       const mfActual = mathFieldActivoRef.current;
       mfActual.focus();
@@ -266,17 +259,14 @@ export default function CampoTextoConFormulas({
   };
 
   const manejarKeyDownContenedor = (e) => {
-    // Si está dentro de math-field, ese componente maneja sus propias teclas
     if (e.target && e.target.tagName === "MATH-FIELD") return;
 
-    // Escribir "$" o pulsar Ctrl+M abre una cajita de fórmula visual al instante
     if (e.key === "$" || (e.ctrlKey && e.key.toLowerCase() === "m")) {
       e.preventDefault();
       insertarFormulaEnCursor("");
       return;
     }
 
-    // En campos de 1 sola línea (títulos, opciones, pasos), evitar saltos de línea con Enter
     if (!multilinea && e.key === "Enter") {
       e.preventDefault();
     }
@@ -312,7 +302,6 @@ export default function CampoTextoConFormulas({
             </button>
           ))}
         </div>
-
       </div>
 
       <div

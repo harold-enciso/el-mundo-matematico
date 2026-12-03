@@ -1,6 +1,10 @@
 import { useEffect, useRef } from "react";
 import "mathlive";
 import "./EditorFormulaVisual.css";
+import {
+  limpiarLatexMathLive,
+  normalizarLatex,
+} from "../../utils/textoMatematicoParser";
 
 const BOTONES_ECUACION = [
   { etiqueta: "a / b", titulo: "Fracción", latex: "\\frac{#0}{#?}" },
@@ -21,18 +25,15 @@ const BOTONES_ECUACION = [
   { etiqueta: "∞", titulo: "Infinito", latex: "\\infty " },
 ];
 
-function limpiarPlaceholders(latex) {
-  return (latex || "").replace(/\\placeholder\{[^}]*\}/g, "");
-}
-
 export default function EditorFormulaVisual({ valor = "", onChange, id }) {
   const mathFieldRef = useRef(null);
 
   useEffect(() => {
     const mf = mathFieldRef.current;
     if (!mf) return;
-    if (limpiarPlaceholders(mf.value) !== valor) {
-      mf.value = valor || "";
+    const valorNormalizado = normalizarLatex(valor);
+    if (limpiarLatexMathLive(mf.value) !== valorNormalizado) {
+      mf.value = valorNormalizado;
     }
   }, [valor]);
 
@@ -41,7 +42,7 @@ export default function EditorFormulaVisual({ valor = "", onChange, id }) {
     if (!mf) return;
 
     const manejarInput = (e) => {
-      onChange(limpiarPlaceholders(e.target.value));
+      onChange(limpiarLatexMathLive(e.target.value));
     };
 
     mf.addEventListener("input", manejarInput);
@@ -53,7 +54,7 @@ export default function EditorFormulaVisual({ valor = "", onChange, id }) {
     if (!mf) return;
     mf.focus();
     mf.executeCommand(["insert", latexPlantilla]);
-    onChange(limpiarPlaceholders(mf.value));
+    onChange(limpiarLatexMathLive(mf.value));
   };
 
   return (
