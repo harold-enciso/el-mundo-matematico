@@ -52,6 +52,10 @@
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.ejemplo-solucion-box.colapsado {
+  display: none;
+}
+
 .ejemplo-pasos {
   margin: 0 0 0 20px;
   padding: 0;

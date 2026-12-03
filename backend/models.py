@@ -1,90 +1,150 @@
-from sqlalchemy import Column, BigInteger, Integer, String, Boolean, DateTime, Date, ForeignKey, Text, JSON, UniqueConstraint
+from datetime import date, datetime
+from typing import Any
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    JSON,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
 from database import Base
 
-#TABLAS BD POSTGRES
+# TABLAS BD POSTGRES
+
 
 class User(Base):
     __tablename__ = "users"
-    id = Column(BigInteger, primary_key=True,index=True)
-    email = Column(String(255),unique=True,index=True,nullable=False)
-    username = Column(String(50),unique=True, nullable=True)
-    role = Column(String(20),default="user")
-    
-    password_hash = Column(String, nullable=False)
-    verified = Column(Boolean,default=False)
-    verification_code = Column(String(10), nullable=True)
-    verification_expires =Column(DateTime, nullable=True)
-    recovery_code = Column(String(10), nullable=True)
-    recovery_expires = Column(DateTime, nullable=True)
-    
-    first_name = Column(String(100),nullable=True)
-    last_name = Column(String(100),nullable=True)
-    birth_date = Column(Date,nullable=True)
-    country = Column(String(100),nullable=True)
-    
-    last_login = Column(DateTime,nullable=True)
-    created_at = Column(DateTime,server_default=func.now())
-    updated_at = Column(DateTime,server_default=func.now(),onupdate=func.now())
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, index=True)
+    email: Mapped[str] = mapped_column(
+        String(255), unique=True, index=True, nullable=False
+    )
+    username: Mapped[str | None] = mapped_column(
+        String(50), unique=True, nullable=True
+    )
+    role: Mapped[str] = mapped_column(String(20), default="user")
+
+    password_hash: Mapped[str] = mapped_column(String, nullable=False)
+    verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    verification_code: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    verification_expires: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    recovery_code: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    recovery_expires: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    first_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    last_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    birth_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    country: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+    last_login: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
 
 
 class Notifications(Base):
     __tablename__ = "notifications"
-    id = Column(BigInteger, primary_key=True,index=True)
-    user_id = Column(BigInteger,ForeignKey("users.id"),index=True)
-    title = Column(String, nullable=False)
-    message = Column(String,nullable=False)
-    link = Column(String,nullable=True)
-    image_url = Column(String,nullable=True)
-    file_url = Column(String,nullable=True)
-    file_name = Column(String,nullable=True)
-    file_type = Column(String,nullable=True)
-    file_size = Column(BigInteger,nullable=True)
-    is_read = Column(Boolean,default=False)
-    read_at = Column(DateTime,nullable=True)
-    is_archived = Column(Boolean,default=False)
-    created_at = Column(DateTime,server_default=func.now())
 
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    message: Mapped[str] = mapped_column(String, nullable=False)
+    link: Mapped[str | None] = mapped_column(String, nullable=True)
+    image_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    file_url: Mapped[str | None] = mapped_column(String, nullable=True)
+    file_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    file_type: Mapped[str | None] = mapped_column(String, nullable=True)
+    file_size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    is_read: Mapped[bool] = mapped_column(Boolean, default=False)
+    read_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    is_archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
 
 class Curso(Base):
     __tablename__ = "cursos"
 
-    id = Column(String(50), primary_key=True)
-    nombre = Column(String(100), nullable=False)
-    icono_url = Column(Text, nullable=True)
-    descripcion = Column(Text, nullable=True)
-    orden = Column(Integer, default=0)
+    id: Mapped[str] = mapped_column(String(50), primary_key=True)
+    nombre: Mapped[str] = mapped_column(String(100), nullable=False)
+    icono_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    descripcion: Mapped[str | None] = mapped_column(Text, nullable=True)
+    orden: Mapped[int] = mapped_column(Integer, default=0)
+
 
 class Tema(Base):
     __tablename__ = "temas"
 
-    id = Column(String(50), primary_key=True)
-    curso_id = Column(String(50), ForeignKey("cursos.id", ondelete="CASCADE"), nullable=False)
-    slug = Column(String(120), nullable=False)
-    titulo = Column(String(150), nullable=False)
-    descripcion = Column(Text, nullable=True)
-    duracion_estimada = Column(String(20), nullable=True)
-    orden = Column(Integer, default=0)
+    id: Mapped[str] = mapped_column(String(50), primary_key=True)
+    curso_id: Mapped[str] = mapped_column(
+        String(50),
+        ForeignKey("cursos.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    slug: Mapped[str] = mapped_column(String(120), nullable=False)
+    titulo: Mapped[str] = mapped_column(String(150), nullable=False)
+    descripcion: Mapped[str | None] = mapped_column(Text, nullable=True)
+    duracion_estimada: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    orden: Mapped[int] = mapped_column(Integer, default=0)
+
 
 class Bloque(Base):
     __tablename__ = "bloques"
 
-    id = Column(String(50), primary_key=True)
-    tema_id = Column(String(50), ForeignKey("temas.id", ondelete="CASCADE"), nullable=False)
-    tipo = Column(String(50), nullable=False)
-    orden = Column(Integer, nullable=False)
-    contenido = Column(JSON, nullable=False)
+    id: Mapped[str] = mapped_column(String(50), primary_key=True)
+    tema_id: Mapped[str] = mapped_column(
+        String(50),
+        ForeignKey("temas.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    tipo: Mapped[str] = mapped_column(String(50), nullable=False)
+    orden: Mapped[int] = mapped_column(Integer, nullable=False)
+    contenido: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
 
 
 class DocumentoLegal(Base):
     __tablename__ = "documentos_legales"
 
-    clave = Column(String(80), primary_key=True)
-    titulo = Column(String(150), nullable=False)
-    contenido = Column(Text, nullable=False)
-    actualizado_por = Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    actualizado_en = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    clave: Mapped[str] = mapped_column(String(80), primary_key=True)
+    titulo: Mapped[str] = mapped_column(String(150), nullable=False)
+    contenido: Mapped[str] = mapped_column(Text, nullable=False)
+    actualizado_por: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    actualizado_en: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
 
 class ProgresoTema(Base):
     __tablename__ = "progreso_temas"
@@ -92,10 +152,31 @@ class ProgresoTema(Base):
         UniqueConstraint("user_id", "tema_id", name="uq_progreso_usuario_tema"),
     )
 
-    id = Column(BigInteger, primary_key=True, index=True)
-    user_id = Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
-    curso_id = Column(String(50), ForeignKey("cursos.id", ondelete="CASCADE"), nullable=False, index=True)
-    tema_id = Column(String(50), ForeignKey("temas.id", ondelete="CASCADE"), nullable=False)
-    completado = Column(Boolean, default=False, nullable=False)
-    ultima_vista = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
-    fecha_completado = Column(DateTime(timezone=True), nullable=True)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    curso_id: Mapped[str] = mapped_column(
+        String(50),
+        ForeignKey("cursos.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    tema_id: Mapped[str] = mapped_column(
+        String(50),
+        ForeignKey("temas.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    completado: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    ultima_vista: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+    fecha_completado: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )

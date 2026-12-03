@@ -55,6 +55,14 @@
   line-height: 1.5;
 }
 
+.curso-header-acciones {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
 .curso-header-badge {
   background: rgba(168, 85, 247, 0.15);
   color: #c084fc;
@@ -64,6 +72,43 @@
   font-size: 0.82rem;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.btn-exportar-curso-pdf {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(168, 85, 247, 0.18);
+  color: #e9d5ff;
+  border: 1px solid rgba(168, 85, 247, 0.45);
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.btn-exportar-curso-pdf:hover:not(:disabled) {
+  background: rgba(168, 85, 247, 0.32);
+  border-color: #a855f7;
+  color: #ffffff;
+}
+
+.btn-exportar-curso-pdf:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.girando-icono {
+  animation: girarPdfIcono 0.9s linear infinite;
+}
+
+@keyframes girarPdfIcono {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .temario-subtitulo {
@@ -153,8 +198,6 @@
   font-weight: 600;
 }
 
-
-
 /* PROGRESO DEL CURSO EN EL BANNER */
 .curso-header-info {
   flex: 1;
@@ -228,14 +271,11 @@
   background: rgba(74, 222, 128, 0.25);
 }
 
-
-
 @media (max-width: 640px) {
   .curso-temas-container {
     padding: 16px 12px;
   }
 
-  /* Cambia el header banner a disposición vertical */
   .curso-header-banner {
     flex-direction: column;
     align-items: flex-start;
@@ -256,14 +296,19 @@
     font-size: 1.5rem;
   }
 
-  /* El badge pasa abajo sin empujar el layout */
+  .curso-header-acciones {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
   .curso-header-badge {
-    align-self: flex-start;
     font-size: 0.78rem;
     padding: 4px 10px;
   }
 
-  /* Ajuste de las tarjetas de temas en móvil */
   .tema-item-card {
     flex-direction: column;
     align-items: flex-start;

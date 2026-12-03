@@ -1,3 +1,5 @@
+@import "./styles/printCurso.css";
+
 :root {
   /* Fondo principal profundo (no cansa la vista) */
   --bg-primary: #12072b;

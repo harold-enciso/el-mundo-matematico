@@ -16,27 +16,29 @@ export function EjemploResueltoModulo({ enunciado, problema, pasos = [], respues
         </div>
       </div>
 
-      <button type="button" className="ejemplo-toggle-btn" onClick={() => setAbierto(!abierto)}>
+      <button
+        type="button"
+        className="ejemplo-toggle-btn"
+        onClick={() => setAbierto((prev) => !prev)}
+      >
         {abierto ? "Ocultar Solución" : "Ver Solución Paso a Paso"}
       </button>
 
-      {abierto && (
-        <div className="ejemplo-solucion-box">
-          <ol className="ejemplo-pasos">
-            {pasos.map((paso, idx) => (
-              <li key={`paso-${idx}-${String(paso).slice(0, 10)}`}>
-                <TextoMatematico contenido={paso} inline />
-              </li>
-            ))}
-          </ol>
-          {textoRespuesta && (
-            <div className="ejemplo-respuesta-final">
-              <strong>Resultado:</strong>{" "}
-              <TextoMatematico contenido={textoRespuesta} inline />
-            </div>
-          )}
-        </div>
-      )}
+      <div className={`ejemplo-solucion-box ${abierto ? "abierto" : "colapsado"}`}>
+        <ol className="ejemplo-pasos">
+          {pasos.map((paso, idx) => (
+            <li key={`paso-${idx}-${String(paso).slice(0, 12)}`}>
+              <TextoMatematico contenido={paso} inline />
+            </li>
+          ))}
+        </ol>
+        {textoRespuesta && (
+          <div className="ejemplo-respuesta-final">
+            <strong>Resultado:</strong>{" "}
+            <TextoMatematico contenido={textoRespuesta} inline />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -7,10 +7,10 @@ CREATE TABLE users (
     username VARCHAR(50) UNIQUE,
 
     verification_code VARCHAR(10),
-    verification_expires TIMESTAMP,
+    verification_expires TIMESTAMPTZ,
 
     recovery_code VARCHAR(10),
-    recovery_expires TIMESTAMP,
+    recovery_expires TIMESTAMPTZ,
 
     role VARCHAR(20) DEFAULT 'user',
 
@@ -19,23 +19,23 @@ CREATE TABLE users (
     birth_date DATE,
     country VARCHAR(100),
 
-    last_login TIMESTAMP,
+    last_login TIMESTAMPTZ,
 
-    created_at TIMESTAMP DEFAULT NOW(),
-    updated_at TIMESTAMP DEFAULT NOW()
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 
 CREATE TABLE notifications (
     id BIGSERIAL PRIMARY KEY,
-    
-    user_id BIGINT NOT NULL,
-    
+
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+
     title TEXT NOT NULL,
     message TEXT NOT NULL,
 
     link TEXT,
-    
+
     image_url TEXT,
     file_url TEXT,
     file_name TEXT,
@@ -43,21 +43,12 @@ CREATE TABLE notifications (
     file_size BIGINT,
 
     is_read BOOLEAN DEFAULT FALSE,
-    read_at TIMESTAMP,
+    read_at TIMESTAMPTZ,
 
     is_archived BOOLEAN DEFAULT FALSE,
 
-    created_at TIMESTAMP DEFAULT NOW()
+    created_at TIMESTAMPTZ DEFAULT NOW()
 );
-
-
-
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE tabla TO usuario;
-
-GRANT USAGE, SELECT, UPDATE ON SEQUENCE tabla_id_seq TO usuario;
-
-
-
 
 
 -- 1. Tabla Cursos (Con soporte para URL de SVG/Imagen)
@@ -67,7 +58,7 @@ CREATE TABLE cursos (
     icono_url TEXT,
     descripcion TEXT,
     orden INT DEFAULT 0,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 2. Tabla Temas
@@ -79,7 +70,7 @@ CREATE TABLE temas (
     descripcion TEXT,
     duracion_estimada VARCHAR(20),
     orden INT DEFAULT 0,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT unique_slug_per_course UNIQUE (curso_id, slug)
 );
 
@@ -90,7 +81,7 @@ CREATE TABLE bloques (
     tipo VARCHAR(50) NOT NULL,
     orden INT NOT NULL,
     contenido JSONB NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
 
@@ -99,7 +90,7 @@ CREATE TABLE documentos_legales (
     titulo VARCHAR(150) NOT NULL,
     contenido TEXT NOT NULL,
     actualizado_por BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    actualizado_en TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    actualizado_en TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
 

@@ -1,0 +1,346 @@
+/* ==========================================================================
+   ESTILOS DE EXPORTACIÓN A PDF (GUÍA ACADÉMICA EN HOJA BLANCA)
+   ========================================================================== */
+
+.solo-impresion {
+  display: none;
+}
+
+/* Lienzo fuera de pantalla para captura directa con html2pdf sin parpadeos */
+.pdf-offscreen-host {
+  position: fixed;
+  left: -12000px;
+  top: 0;
+  width: 680px;
+  background-color: #ffffff;
+  color: #0f172a;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.pdf-guia-hoja {
+  width: 100%;
+  background-color: #ffffff;
+  color: #0f172a;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding: 4px 2px;
+  box-sizing: border-box;
+}
+
+/* Encabezado de tema individual */
+.pdf-guia-hoja .tema-print-membrete {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 9.5pt;
+  font-weight: 700;
+  color: #6d07cc;
+  border-bottom: 2px solid #6d07cc;
+  padding-bottom: 6px;
+  margin-bottom: 14px;
+}
+
+.pdf-guia-hoja .tema-header {
+  border-bottom: 1px solid #cbd5e1;
+  padding-bottom: 12px;
+  margin-bottom: 18px;
+  text-align: left;
+}
+
+.pdf-guia-hoja .tema-titulo {
+  color: #0f172a;
+  font-size: 19pt;
+  font-weight: 800;
+  line-height: 1.25;
+  margin: 0 0 6px 0;
+}
+
+.pdf-guia-hoja .tema-descripcion {
+  color: #334155;
+  font-size: 10.5pt;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* Portada y secciones de curso completo */
+.pdf-guia-hoja .curso-print-portada {
+  border: 1.5px solid #cbd5e1;
+  border-top: 5px solid #6d07cc;
+  border-radius: 8px;
+  padding: 20px 22px;
+  margin-bottom: 22px;
+  background-color: #f8fafc;
+}
+
+.pdf-guia-hoja .curso-print-marca {
+  font-size: 9pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6d07cc;
+  margin-bottom: 6px;
+}
+
+.pdf-guia-hoja .curso-print-titulo {
+  margin: 0 0 8px 0;
+  font-size: 21pt;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.pdf-guia-hoja .curso-print-descripcion {
+  margin: 0 0 12px 0;
+  font-size: 10.5pt;
+  color: #334155;
+  line-height: 1.5;
+}
+
+.pdf-guia-hoja .curso-print-meta {
+  font-size: 9.5pt;
+  font-weight: 600;
+  color: #475569;
+}
+
+.pdf-guia-hoja .curso-print-tema-header {
+  border-bottom: 1.5px solid #cbd5e1;
+  padding-bottom: 10px;
+  margin-bottom: 16px;
+}
+
+.pdf-guia-hoja .curso-print-tema-indice {
+  display: inline-block;
+  font-size: 8.5pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #6d07cc;
+  margin-bottom: 4px;
+}
+
+.pdf-guia-hoja .curso-print-tema-header h2 {
+  margin: 0 0 4px 0;
+  font-size: 16pt;
+  color: #0f172a;
+}
+
+.pdf-guia-hoja .curso-print-tema-header p {
+  margin: 0;
+  font-size: 10pt;
+  color: #334155;
+}
+
+/* ==========================================================================
+   ADAPTACIÓN DE LOS 6 MÓDULOS A GUÍA ACADÉMICA (CONTRASTE ALTO EN BLANCO)
+   ========================================================================== */
+
+/* 1. Texto */
+.pdf-guia-hoja .modulo-texto {
+  margin-bottom: 14px;
+}
+
+.pdf-guia-hoja .texto-titulo {
+  color: #0f172a;
+  font-size: 13pt;
+  font-weight: 700;
+  margin: 0 0 8px 0;
+}
+
+.pdf-guia-hoja .texto-contenido,
+.pdf-guia-hoja .texto-matematico-contenedor,
+.pdf-guia-hoja .modulo-texto p,
+.pdf-guia-hoja .modulo-texto li {
+  color: #1e293b;
+  font-size: 10.2pt;
+  line-height: 1.65;
+}
+
+/* 2. Fórmula destacada */
+.pdf-guia-hoja .modulo-formula {
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #6d07cc;
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  color: #0f172a;
+}
+
+.pdf-guia-hoja .formula-expresion,
+.pdf-guia-hoja .formula-explicacion {
+  color: #0f172a;
+  overflow: visible;
+}
+
+.pdf-guia-hoja .formula-explicacion {
+  color: #334155;
+  font-size: 9.5pt;
+}
+
+/* 3. Callout */
+.pdf-guia-hoja .modulo-callout {
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-left-width: 4px;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+}
+
+.pdf-guia-hoja .callout-titulo {
+  color: #0f172a;
+  font-size: 10.5pt;
+  font-weight: 700;
+}
+
+.pdf-guia-hoja .callout-texto {
+  color: #1e293b;
+  font-size: 9.8pt;
+}
+
+/* 4. Ejemplo resuelto (siempre desplegado en el PDF) */
+.pdf-guia-hoja .modulo-ejemplo {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  color: #0f172a;
+}
+
+.pdf-guia-hoja .ejemplo-tag {
+  background-color: #f3e8ff;
+  color: #6d07cc;
+  border: 1px solid #d8b4fe;
+}
+
+.pdf-guia-hoja .ejemplo-enunciado,
+.pdf-guia-hoja .ejemplo-pasos,
+.pdf-guia-hoja .ejemplo-pasos li {
+  color: #0f172a;
+  font-size: 10pt;
+}
+
+.pdf-guia-hoja .ejemplo-toggle-btn {
+  display: none;
+}
+
+.pdf-guia-hoja .ejemplo-solucion-box,
+.pdf-guia-hoja .ejemplo-solucion-box.colapsado {
+  display: block;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.pdf-guia-hoja .ejemplo-respuesta-final {
+  background-color: #f0fdf4;
+  border: 1px solid #86efac;
+  color: #166534;
+  font-size: 9.8pt;
+}
+
+/* 5. Cuestionario (incisos A, B, C, D) */
+.pdf-guia-hoja .modulo-cuestionario {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  color: #0f172a;
+}
+
+.pdf-guia-hoja .cuestionario-badge-practica {
+  background-color: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+.pdf-guia-hoja .cuestionario-intento,
+.pdf-guia-hoja .cuestionario-acciones,
+.pdf-guia-hoja .cuestionario-feedback {
+  display: none;
+}
+
+.pdf-guia-hoja .cuestionario-pregunta {
+  color: #0f172a;
+  font-size: 10.5pt;
+}
+
+.pdf-guia-hoja .cuestionario-opciones {
+  counter-reset: inciso-opcion;
+  gap: 6px;
+}
+
+.pdf-guia-hoja .opcion-btn {
+  counter-increment: inciso-opcion;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+  padding: 6px 12px;
+  font-size: 9.8pt;
+  font-weight: 400;
+}
+
+.pdf-guia-hoja .opcion-btn::before {
+  content: counter(inciso-opcion, upper-alpha) ") ";
+  font-weight: 700;
+  color: #0f172a;
+  margin-right: 4px;
+}
+
+/* 6. Gráficos */
+.pdf-guia-hoja .modulo-grafico {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.pdf-guia-hoja .grafico-caption {
+  color: #334155;
+  font-size: 9.2pt;
+}
+
+/* Fórmulas KaTeX en tinta oscura */
+.pdf-guia-hoja .katex,
+.pdf-guia-hoja .katex * {
+  color: #0f172a !important;
+}
+
+/* Respaldo en caso el usuario presione Ctrl + P manualmente */
+@page {
+  size: A4;
+  margin: 16mm 15mm;
+}
+
+@media print {
+  html,
+  body,
+  #root,
+  #root > div,
+  .App {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  header:not(.tema-header),
+  footer,
+  nav,
+  aside,
+  .breadcrumb-leccion,
+  .leccion-footer-acciones,
+  .pdf-offscreen-host {
+    display: none !important;
+  }
+
+  .texto-titulo,
+  .texto-contenido,
+  .texto-matematico-contenedor,
+  .tema-titulo,
+  .tema-descripcion,
+  .katex,
+  .katex * {
+    color: #0f172a !important;
+  }
+}
