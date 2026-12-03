@@ -39,6 +39,14 @@
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.breadcrumb-leccion-acciones {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .btn-volver-curso {
@@ -60,10 +68,52 @@
   background: rgba(74, 222, 128, 0.14);
   color: #4ade80;
   border: 1px solid rgba(74, 222, 128, 0.35);
-  padding: 4px 12px;
+  padding: 5px 12px;
   border-radius: 20px;
   font-size: 0.8rem;
   font-weight: 700;
+}
+
+.btn-exportar-pdf {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(168, 85, 247, 0.16);
+  color: #e9d5ff;
+  border: 1px solid rgba(168, 85, 247, 0.42);
+  padding: 6px 13px;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.btn-exportar-pdf.restringido {
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.btn-exportar-pdf:hover:not(:disabled) {
+  background: rgba(168, 85, 247, 0.3);
+  border-color: #a855f7;
+  color: #ffffff;
+}
+
+.btn-exportar-pdf:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.girando-pdf {
+  animation: girarPdfTema 0.9s linear infinite;
+}
+
+@keyframes girarPdfTema {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* PIE DE LECCIÓN: COMPLETAR + NAVEGACIÓN */

@@ -1,17 +1,84 @@
 from datetime import datetime, timedelta, timezone
-from sqlalchemy import func, case
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
-from models import User, Curso, Tema, ProgresoTema
+from models import Curso, ProgresoTema, Tema, User
+
+
+def _obtener_ultimas_conexiones(db: Session) -> list[dict]:
+    ranking_estudio = (
+        db.query(
+            ProgresoTema.user_id.label("user_id"),
+            ProgresoTema.ultima_vista.label("ultima_vista"),
+            Tema.titulo.label("tema_titulo"),
+            Curso.nombre.label("curso_nombre"),
+            func.row_number()
+            .over(
+                partition_by=ProgresoTema.user_id,
+                order_by=ProgresoTema.ultima_vista.desc(),
+            )
+            .label("rn"),
+        )
+        .join(Tema, Tema.id == ProgresoTema.tema_id)
+        .join(Curso, Curso.id == ProgresoTema.curso_id)
+        .subquery()
+    )
+
+    actividad_reciente = func.coalesce(
+        func.greatest(User.last_login, ranking_estudio.c.ultima_vista),
+        User.last_login,
+        ranking_estudio.c.ultima_vista,
+    )
+
+    filas = (
+        db.query(
+            User,
+            ranking_estudio.c.ultima_vista,
+            ranking_estudio.c.tema_titulo,
+            ranking_estudio.c.curso_nombre,
+        )
+        .outerjoin(
+            ranking_estudio,
+            (ranking_estudio.c.user_id == User.id) & (ranking_estudio.c.rn == 1),
+        )
+        .order_by(actividad_reciente.desc().nullslast(), User.created_at.desc())
+        .limit(10)
+        .all()
+    )
+
+    resultado = []
+    for usuario, ultima_vista, tema_titulo, curso_nombre in filas:
+        ultima_actividad = None
+        if ultima_vista is not None:
+            ultima_actividad = {
+                "fecha": ultima_vista,
+                "tema_titulo": tema_titulo,
+                "curso_nombre": curso_nombre,
+            }
+
+        resultado.append(
+            {
+                "id": usuario.id,
+                "email": usuario.email,
+                "username": usuario.username,
+                "first_name": usuario.first_name,
+                "last_name": usuario.last_name,
+                "country": usuario.country,
+                "verified": usuario.verified,
+                "role": usuario.role,
+                "last_login": usuario.last_login,
+                "created_at": usuario.created_at,
+                "ultima_actividad": ultima_actividad,
+            }
+        )
+
+    return resultado
 
 
 def obtener_resumen_analitica_service(db: Session) -> dict:
-    ahora_naive = datetime.now()
     ahora_utc = datetime.now(timezone.utc)
-
-    hace_24h_naive = ahora_naive - timedelta(hours=24)
-    hace_7d_naive = ahora_naive - timedelta(days=7)
-    hace_30d_naive = ahora_naive - timedelta(days=30)
-    hace_7d_utc = ahora_utc - timedelta(days=7)
+    hace_24h = ahora_utc - timedelta(hours=24)
+    hace_7d = ahora_utc - timedelta(days=7)
+    hace_30d = ahora_utc - timedelta(days=30)
 
     # 1. Métricas de Usuarios
     total_usuarios = db.query(func.count(User.id)).scalar() or 0
@@ -22,25 +89,25 @@ def obtener_resumen_analitica_service(db: Session) -> dict:
 
     activos_24h = (
         db.query(func.count(User.id))
-        .filter(User.last_login.isnot(None), User.last_login >= hace_24h_naive)
+        .filter(User.last_login.isnot(None), User.last_login >= hace_24h)
         .scalar()
         or 0
     )
     activos_7d = (
         db.query(func.count(User.id))
-        .filter(User.last_login.isnot(None), User.last_login >= hace_7d_naive)
+        .filter(User.last_login.isnot(None), User.last_login >= hace_7d)
         .scalar()
         or 0
     )
     activos_30d = (
         db.query(func.count(User.id))
-        .filter(User.last_login.isnot(None), User.last_login >= hace_30d_naive)
+        .filter(User.last_login.isnot(None), User.last_login >= hace_30d)
         .scalar()
         or 0
     )
     nuevos_30d = (
         db.query(func.count(User.id))
-        .filter(User.created_at.isnot(None), User.created_at >= hace_30d_naive)
+        .filter(User.created_at.isnot(None), User.created_at >= hace_30d)
         .scalar()
         or 0
     )
@@ -55,7 +122,7 @@ def obtener_resumen_analitica_service(db: Session) -> dict:
     )
     estudiantes_estudiando_7d = (
         db.query(func.count(func.distinct(ProgresoTema.user_id)))
-        .filter(ProgresoTema.ultima_vista >= hace_7d_utc)
+        .filter(ProgresoTema.ultima_vista >= hace_7d)
         .scalar()
         or 0
     )
@@ -134,7 +201,9 @@ def obtener_resumen_analitica_service(db: Session) -> dict:
     # 5. Distribución por Países
     filas_paises = (
         db.query(
-            func.coalesce(func.nullif(func.trim(User.country), ""), "Sin especificar").label("pais"),
+            func.coalesce(
+                func.nullif(func.trim(User.country), ""), "Sin especificar"
+            ).label("pais"),
             func.count(User.id).label("cantidad"),
         )
         .group_by("pais")
@@ -148,29 +217,8 @@ def obtener_resumen_analitica_service(db: Session) -> dict:
         for row in filas_paises
     ]
 
-    # 6. Últimas conexiones de usuarios
-    ultimos_usuarios = (
-        db.query(User)
-        .order_by(User.last_login.desc().nullslast(), User.created_at.desc())
-        .limit(10)
-        .all()
-    )
-
-    ultimas_conexiones = [
-        {
-            "id": u.id,
-            "email": u.email,
-            "username": u.username,
-            "first_name": u.first_name,
-            "last_name": u.last_name,
-            "country": u.country,
-            "verified": u.verified,
-            "role": u.role,
-            "last_login": u.last_login,
-            "created_at": u.created_at,
-        }
-        for u in ultimos_usuarios
-    ]
+    # 6. Últimas conexiones y actividad de estudio
+    ultimas_conexiones = _obtener_ultimas_conexiones(db)
 
     return {
         "usuarios": {

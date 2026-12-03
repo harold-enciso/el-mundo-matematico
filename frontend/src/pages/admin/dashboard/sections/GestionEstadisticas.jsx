@@ -13,17 +13,30 @@ import {
 import { UserContext } from "../../../../context/UserContext";
 import "./GestionEstadisticas.css";
 
-function formatearTiempoRelativo(fechaIso) {
-  if (!fechaIso) return "Sin registro";
-  const fecha = new Date(fechaIso);
-  if (Number.isNaN(fecha.getTime())) return "Sin registro";
+const ZONA_HORARIA_APP = "America/Lima";
 
-  const diffSeg = Math.floor((Date.now() - fecha.getTime()) / 1000);
+function parsearFechaUtc(fechaIso) {
+  if (!fechaIso) return null;
+  const texto = String(fechaIso).trim().replace(" ", "T");
+  const tieneZona = /([zZ]|[+-]\d{2}:?\d{2})$/.test(texto);
+  const isoNormalizado = tieneZona ? texto : `${texto}Z`;
+  const fecha = new Date(isoNormalizado);
+  return Number.isNaN(fecha.getTime()) ? null : fecha;
+}
+
+function formatearTiempoRelativo(fechaIso, textoVacio = "Sin registro") {
+  const fecha = parsearFechaUtc(fechaIso);
+  if (!fecha) return textoVacio;
+
+  const diffSeg = Math.max(0, Math.floor((Date.now() - fecha.getTime()) / 1000));
   if (diffSeg < 60) return "Hace unos segundos";
+
   const diffMin = Math.floor(diffSeg / 60);
   if (diffMin < 60) return `Hace ${diffMin} min`;
+
   const diffHoras = Math.floor(diffMin / 60);
   if (diffHoras < 24) return `Hace ${diffHoras} h`;
+
   const diffDias = Math.floor(diffHoras / 24);
   if (diffDias < 30) return `Hace ${diffDias} d`;
 
@@ -31,20 +44,36 @@ function formatearTiempoRelativo(fechaIso) {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: ZONA_HORARIA_APP,
   });
 }
 
 function formatearFechaExacta(fechaIso) {
-  if (!fechaIso) return "—";
-  const fecha = new Date(fechaIso);
-  if (Number.isNaN(fecha.getTime())) return "—";
+  const fecha = parsearFechaUtc(fechaIso);
+  if (!fecha) return "—";
   return fecha.toLocaleString("es-PE", {
     day: "2-digit",
     month: "short",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: ZONA_HORARIA_APP,
   });
+}
+
+function obtenerClaseTasa(tasa) {
+  if (tasa >= 60) return "alta";
+  if (tasa >= 30) return "media";
+  return "baja";
+}
+
+function obtenerNombreUsuario(usuario) {
+  const nombreCompleto = [usuario.first_name, usuario.last_name]
+    .filter(Boolean)
+    .join(" ");
+  if (nombreCompleto) return nombreCompleto;
+  if (usuario.username) return usuario.username;
+  return usuario.email.split("@")[0];
 }
 
 export default function GestionEstadisticas() {
@@ -94,7 +123,11 @@ export default function GestionEstadisticas() {
       <div className="stats-admin-contenedor">
         <div className="stats-error-box">
           <p>{error}</p>
-          <button type="button" className="btn-refrescar-stats" onClick={cargarMetricas}>
+          <button
+            type="button"
+            className="btn-refrescar-stats"
+            onClick={cargarMetricas}
+          >
             <RefreshCw size={15} />
             <span>Reintentar</span>
           </button>
@@ -105,9 +138,18 @@ export default function GestionEstadisticas() {
 
   if (!datos) return null;
 
-  const { usuarios, estudio, cursos, temas_populares, paises, ultimas_conexiones } = datos;
+  const {
+    usuarios,
+    estudio,
+    cursos,
+    temas_populares,
+    paises,
+    ultimas_conexiones,
+  } = datos;
   const pctVerificados =
-    usuarios.total > 0 ? Math.round((usuarios.verificados / usuarios.total) * 100) : 0;
+    usuarios.total > 0
+      ? Math.round((usuarios.verificados / usuarios.total) * 100)
+      : 0;
   const maxVisitasCurso = Math.max(...cursos.map((c) => c.visitas), 1);
   const maxUsuariosPais = Math.max(...paises.map((p) => p.cantidad), 1);
 
@@ -118,7 +160,8 @@ export default function GestionEstadisticas() {
         <div>
           <h1 className="stats-admin-titulo">Analítica y Métricas</h1>
           <p className="stats-admin-subtitulo">
-            Actividad de estudiantes, últimas conexiones y rendimiento del contenido educativo.
+            Actividad de estudiantes, últimas conexiones y rendimiento del contenido
+            educativo.
           </p>
         </div>
         <button
@@ -203,7 +246,9 @@ export default function GestionEstadisticas() {
           ) : (
             <div className="lista-barras">
               {cursos.map((curso) => {
-                const anchoVisitas = Math.round((curso.visitas / maxVisitasCurso) * 100);
+                const anchoVisitas = Math.round(
+                  (curso.visitas / maxVisitasCurso) * 100
+                );
                 const anchoCompletados = Math.round(
                   (curso.completados / maxVisitasCurso) * 100
                 );
@@ -214,7 +259,8 @@ export default function GestionEstadisticas() {
                         {curso.icono_url} {curso.nombre}
                       </span>
                       <span className="barra-numeros">
-                        <strong>{curso.completados}</strong> completados / {curso.visitas} visitas
+                        <strong>{curso.completados}</strong> completados /{" "}
+                        {curso.visitas} visitas
                       </span>
                     </div>
                     <div className="barra-track">
@@ -266,7 +312,10 @@ export default function GestionEstadisticas() {
                       </span>
                     </div>
                     <div className="barra-track">
-                      <div className="barra-fill visitas" style={{ width: `${ancho}%` }} />
+                      <div
+                        className="barra-fill visitas"
+                        style={{ width: `${ancho}%` }}
+                      />
                     </div>
                   </div>
                 );
@@ -303,13 +352,9 @@ export default function GestionEstadisticas() {
                   <td>{tema.completados}</td>
                   <td>
                     <span
-                      className={`badge-tasa ${
-                        tema.tasa_completado >= 60
-                          ? "alta"
-                          : tema.tasa_completado >= 30
-                          ? "media"
-                          : "baja"
-                      }`}
+                      className={`badge-tasa ${obtenerClaseTasa(
+                        tema.tasa_completado
+                      )}`}
                     >
                       {tema.tasa_completado}%
                     </span>
@@ -337,19 +382,17 @@ export default function GestionEstadisticas() {
                 <th>Estado</th>
                 <th>Registro</th>
                 <th>Última conexión</th>
+                <th>Última actividad</th>
               </tr>
             </thead>
             <tbody>
               {ultimas_conexiones.map((u) => {
-                const nombre =
-                  [u.first_name, u.last_name].filter(Boolean).join(" ") ||
-                  u.username ||
-                  u.email.split("@")[0];
+                const actividad = u.ultima_actividad;
                 return (
                   <tr key={u.id}>
                     <td>
                       <div className="usuario-celda">
-                        <strong>{nombre}</strong>
+                        <strong>{obtenerNombreUsuario(u)}</strong>
                         <span>{u.email}</span>
                       </div>
                     </td>
@@ -368,11 +411,35 @@ export default function GestionEstadisticas() {
                     </td>
                     <td>
                       <div className="conexion-celda">
-                        <strong className={u.last_login ? "activo" : "sin-registro"}>
+                        <strong
+                          className={u.last_login ? "activo" : "sin-registro"}
+                        >
                           {formatearTiempoRelativo(u.last_login)}
                         </strong>
                         {u.last_login && (
                           <span>{formatearFechaExacta(u.last_login)}</span>
+                        )}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="conexion-celda">
+                        <strong
+                          className={
+                            actividad?.fecha ? "estudio" : "sin-registro"
+                          }
+                        >
+                          {formatearTiempoRelativo(
+                            actividad?.fecha,
+                            "Sin actividad"
+                          )}
+                        </strong>
+                        {actividad && (
+                          <span
+                            className="actividad-detalle"
+                            title={`${actividad.tema_titulo} (${actividad.curso_nombre})`}
+                          >
+                            {actividad.tema_titulo} · {actividad.curso_nombre}
+                          </span>
                         )}
                       </div>
                     </td>

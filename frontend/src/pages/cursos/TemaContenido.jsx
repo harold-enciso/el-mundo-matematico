@@ -1,23 +1,22 @@
-import { useParams, Link } from "react-router-dom";
-import { useState, useEffect, useContext } from "react";
+import { useParams, Link, useNavigate } from "react-router-dom";
+import { useState, useEffect, useContext, useRef } from "react";
+import { FileDown, Loader2, Lock } from "lucide-react";
 import "./TemaContenido.css";
 import "./Cursos.css";
 import { UserContext } from "../../context/UserContext";
 import { useToast } from "../../context/useToast";
-
-// Importación de componentes reutilizables
-import { TextoModulo } from "../../components/modulos/TextoModulo";
-import { CalloutModulo } from "../../components/modulos/CalloutModulo";
-import { FormulaModulo } from "../../components/modulos/FormulaModulo";
-import { EjemploResueltoModulo } from "../../components/modulos/EjemploResueltoModulo";
-import { CuestionarioModulo } from "../../components/modulos/CuestionarioModulo";
-import { GraficoModulo } from "../../components/modulos/GraficoModulo";
+import { useModal } from "../../context/useModal";
+import { RenderizadorBloques } from "../../components/modulos/RenderizadorBloques";
+import { descargarElementoComoPdf } from "../../utils/exportarPdf";
 
 export default function TemaContenido() {
   const { cursoId, temaSlug } = useParams();
+  const navigate = useNavigate();
   const { user } = useContext(UserContext);
   const { showToast } = useToast();
+  const { showModal } = useModal();
   const apiUrl = import.meta.env.VITE_API_URL;
+  const pdfHojaRef = useRef(null);
 
   const [tema, setTema] = useState(null);
   const [bloques, setBloques] = useState([]);
@@ -25,9 +24,12 @@ export default function TemaContenido() {
   const [temaSiguiente, setTemaSiguiente] = useState(null);
   const [completado, setCompletado] = useState(false);
   const [guardandoProgreso, setGuardandoProgreso] = useState(false);
+  const [exportandoPdf, setExportandoPdf] = useState(false);
   const [cargando, setCargando] = useState(true);
 
-  const rutaActualEncoded = encodeURIComponent(`/cursos/${cursoId}/${temaSlug}`);
+  const rutaActual = `/cursos/${cursoId}/${temaSlug}`;
+  const rutaActualEncoded = encodeURIComponent(rutaActual);
+  const esUsuarioAutenticado = Boolean(user?.token);
 
   // 1. Cargar contenido del tema + enlaces anterior/siguiente
   useEffect(() => {
@@ -74,7 +76,38 @@ export default function TemaContenido() {
       .catch(() => {});
   }, [apiUrl, cursoId, tema?.id, user?.token]);
 
-  // 3. Marcar o desmarcar tema como completado (solo usuarios autenticados)
+  // 3. Ejecutar la descarga del PDF una vez que el contenedor off-screen ya está montado
+  useEffect(() => {
+    if (!exportandoPdf || !tema) return;
+
+    let cancelado = false;
+
+    const generar = async () => {
+      try {
+        await descargarElementoComoPdf(
+          pdfHojaRef.current,
+          `${tema.titulo}_El_Mundo_Matematico`
+        );
+      } catch (err) {
+        console.error("Error generando PDF del tema:", err);
+        if (!cancelado) {
+          showToast("No se pudo descargar el PDF de la lección", "error");
+        }
+      } finally {
+        if (!cancelado) {
+          setExportandoPdf(false);
+        }
+      }
+    };
+
+    generar();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [exportandoPdf, tema, showToast]);
+
+  // 4. Marcar o desmarcar tema como completado (solo usuarios autenticados)
   const handleToggleCompletado = () => {
     if (!tema?.id || !user?.token || guardandoProgreso) return;
 
@@ -96,6 +129,23 @@ export default function TemaContenido() {
         showToast("Error al guardar tu progreso", "error");
       })
       .finally(() => setGuardandoProgreso(false));
+  };
+
+  // 5. Solicitar registro a invitados o iniciar descarga PDF si tiene sesión
+  const handleExportarPdf = () => {
+    if (!tema || exportandoPdf) return;
+
+    if (!esUsuarioAutenticado) {
+      showModal({
+        title: "Función exclusiva para usuarios registrados",
+        message:
+          "Crea una cuenta gratuita o inicia sesión para descargar esta lección en PDF y guardar tu progreso de estudio.",
+        onConfirm: () => navigate(`/register?redirect=${rutaActualEncoded}`),
+      });
+      return;
+    }
+
+    setExportandoPdf(true);
   };
 
   if (cargando) {
@@ -128,9 +178,35 @@ export default function TemaContenido() {
         <Link to={`/cursos/${cursoId}`} className="btn-volver-curso">
           ← Volver al curso
         </Link>
-        {user?.token && completado && (
-          <span className="badge-tema-completado">✓ Completado</span>
-        )}
+
+        <div className="breadcrumb-leccion-acciones">
+          {esUsuarioAutenticado && completado && (
+            <span className="badge-tema-completado">✓ Completado</span>
+          )}
+          <button
+            type="button"
+            className={`btn-exportar-pdf ${esUsuarioAutenticado ? "" : "restringido"}`}
+            onClick={handleExportarPdf}
+            disabled={exportandoPdf}
+            title={
+              esUsuarioAutenticado
+                ? "Descargar esta lección en PDF"
+                : "Inicia sesión o regístrate gratis para descargar en PDF"
+            }
+          >
+            {exportandoPdf ? (
+              <>
+                <Loader2 size={16} className="girando-pdf" />
+                <span>Generando PDF...</span>
+              </>
+            ) : (
+              <>
+                {esUsuarioAutenticado ? <FileDown size={16} /> : <Lock size={15} />}
+                <span>Exportar PDF</span>
+              </>
+            )}
+          </button>
+        </div>
       </nav>
 
       <header className="tema-header">
@@ -138,31 +214,13 @@ export default function TemaContenido() {
         <p className="tema-descripcion">{tema.descripcion}</p>
       </header>
 
-      <main className="tema-bloques-lista">
-        {bloques.map((bloque) => {
-          const propsModulo = { id: bloque.id, ...bloque.contenido };
-          switch (bloque.tipo) {
-            case "texto":
-              return <TextoModulo key={bloque.id} {...propsModulo} />;
-            case "callout":
-              return <CalloutModulo key={bloque.id} {...propsModulo} />;
-            case "formula":
-              return <FormulaModulo key={bloque.id} {...propsModulo} />;
-            case "ejemplo_resuelto":
-              return <EjemploResueltoModulo key={bloque.id} {...propsModulo} />;
-            case "cuestionario":
-              return <CuestionarioModulo key={bloque.id} {...propsModulo} />;
-            case "grafico":
-              return <GraficoModulo key={bloque.id} {...propsModulo} />;
-            default:
-              return null;
-          }
-        })}
+      <main>
+        <RenderizadorBloques bloques={bloques} />
       </main>
 
       {/* Cierre de lección: Progreso (o invitación a registro) + Navegación */}
       <footer className="leccion-footer-acciones">
-        {user?.token ? (
+        {esUsuarioAutenticado ? (
           <div className="leccion-completar-box">
             <div className="leccion-completar-texto">
               <h3>{completado ? "¡Lección completada!" : "¿Terminaste este tema?"}</h3>
@@ -194,9 +252,9 @@ export default function TemaContenido() {
         ) : (
           <div className="leccion-completar-box invitado">
             <div className="leccion-completar-texto">
-              <h3>¿Quieres guardar tu avance?</h3>
+              <h3>¿Quieres guardar tu avance y descargar guías en PDF?</h3>
               <p>
-                Crea una cuenta gratuita o inicia sesión para marcar temas completados y retomar donde lo dejaste.
+                Crea una cuenta gratuita o inicia sesión para marcar temas completados, retomar donde lo dejaste y descargar las lecciones en PDF.
               </p>
             </div>
 
@@ -246,6 +304,27 @@ export default function TemaContenido() {
           )}
         </div>
       </footer>
+
+      {/* Hoja blanca académica fuera de pantalla para descarga directa */}
+      {exportandoPdf && (
+        <div className="pdf-offscreen-host" aria-hidden="true">
+          <div ref={pdfHojaRef} className="pdf-guia-hoja">
+            <div className="tema-print-membrete">
+              <span>El Mundo Matemático</span>
+              <span>Guía de Estudio</span>
+            </div>
+
+            <div className="tema-header">
+              <h1 className="tema-titulo">{tema.titulo}</h1>
+              {tema.descripcion && (
+                <p className="tema-descripcion">{tema.descripcion}</p>
+              )}
+            </div>
+
+            <RenderizadorBloques bloques={bloques} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

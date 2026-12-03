@@ -1,18 +1,26 @@
 import { useParams, Link } from "react-router-dom";
+import { useState, useEffect, useContext, useRef } from "react";
+import { FileDown, Loader2 } from "lucide-react";
 import "./CursoTemas.css";
-import { useState, useEffect, useContext } from "react";
 import "./Cursos.css";
 import { UserContext } from "../../context/UserContext";
+import { useToast } from "../../context/useToast";
+import { RenderizadorBloques } from "../../components/modulos/RenderizadorBloques";
+import { descargarElementoComoPdf } from "../../utils/exportarPdf";
 
 export default function CursoTemas() {
   const { cursoId } = useParams();
   const { user } = useContext(UserContext);
+  const { showToast } = useToast();
   const apiUrl = import.meta.env.VITE_API_URL;
+  const pdfCursoRef = useRef(null);
 
   const [curso, setCurso] = useState(null);
   const [temas, setTemas] = useState([]);
   const [completadosIds, setCompletadosIds] = useState([]);
   const [cargando, setCargando] = useState(true);
+  const [preparandoPdf, setPreparandoPdf] = useState(false);
+  const [temasConBloques, setTemasConBloques] = useState([]);
 
   useEffect(() => {
     setCargando(true);
@@ -51,6 +59,62 @@ export default function CursoTemas() {
       })
       .catch(() => {});
   }, [apiUrl, cursoId, user?.token]);
+
+  useEffect(() => {
+    if (temasConBloques.length === 0 || !curso) return;
+
+    let cancelado = false;
+
+    const generar = async () => {
+      try {
+        await descargarElementoComoPdf(
+          pdfCursoRef.current,
+          `Curso_${curso.nombre}_El_Mundo_Matematico`
+        );
+      } catch (err) {
+        console.error("Error generando PDF del curso:", err);
+        if (!cancelado) {
+          showToast("No se pudo descargar el PDF del curso completo", "error");
+        }
+      } finally {
+        if (!cancelado) {
+          setTemasConBloques([]);
+          setPreparandoPdf(false);
+        }
+      }
+    };
+
+    generar();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [temasConBloques, curso, showToast]);
+
+  const handleExportarCursoPdf = async () => {
+    if (!curso || temas.length === 0 || preparandoPdf) return;
+
+    setPreparandoPdf(true);
+    try {
+      const respuestas = await Promise.all(
+        temas.map(async (tema) => {
+          const res = await fetch(`${apiUrl}/cursos/${cursoId}/temas/${tema.slug}`);
+          if (!res.ok) throw new Error(`Error al cargar el tema ${tema.titulo}`);
+          const data = await res.json();
+          return {
+            ...tema,
+            bloques: data.bloques || [],
+          };
+        })
+      );
+
+      setTemasConBloques(respuestas);
+    } catch (err) {
+      console.error("Error obteniendo temas para el PDF:", err);
+      showToast("No se pudieron cargar los temas del curso", "error");
+      setPreparandoPdf(false);
+    }
+  };
 
   if (cargando) {
     return (
@@ -116,8 +180,32 @@ export default function CursoTemas() {
           </div>
         </div>
 
-        <div className="curso-header-badge">
-          {totalTemas} {totalTemas === 1 ? "Tema" : "Temas"} en total
+        <div className="curso-header-acciones">
+          <div className="curso-header-badge">
+            {totalTemas} {totalTemas === 1 ? "Tema" : "Temas"} en total
+          </div>
+
+          {totalTemas > 0 && (
+            <button
+              type="button"
+              className="btn-exportar-curso-pdf"
+              onClick={handleExportarCursoPdf}
+              disabled={preparandoPdf}
+              title="Descargar todo el curso completo en un solo PDF"
+            >
+              {preparandoPdf ? (
+                <>
+                  <Loader2 size={16} className="girando-icono" />
+                  <span>Generando PDF...</span>
+                </>
+              ) : (
+                <>
+                  <FileDown size={16} />
+                  <span>Exportar Curso PDF</span>
+                </>
+              )}
+            </button>
+          )}
         </div>
       </header>
 
@@ -162,6 +250,43 @@ export default function CursoTemas() {
           })}
         </div>
       </section>
+
+      {/* Hoja blanca académica fuera de pantalla para descarga directa del curso */}
+      {temasConBloques.length > 0 && (
+        <div className="pdf-offscreen-host" aria-hidden="true">
+          <div ref={pdfCursoRef} className="pdf-guia-hoja">
+            <div className="curso-print-portada">
+              <div className="curso-print-marca">El Mundo Matemático · Guía de Estudio</div>
+              <h1 className="curso-print-titulo">{curso.nombre}</h1>
+              {curso.descripcion && (
+                <p className="curso-print-descripcion">{curso.descripcion}</p>
+              )}
+              <div className="curso-print-meta">
+                Contenido completo ({temasConBloques.length}{" "}
+                {temasConBloques.length === 1 ? "tema" : "temas"})
+              </div>
+            </div>
+
+            {temasConBloques.map((temaItem, idx) => (
+              <article
+                key={`print-${temaItem.id}`}
+                className={`curso-print-tema-bloque ${idx > 0 ? "con-salto-pagina" : ""}`}
+              >
+                <div className="curso-print-tema-header">
+                  <span className="curso-print-tema-indice">
+                    Tema {String(idx + 1).padStart(2, "0")}
+                    {temaItem.duracion_estimada ? ` · ${temaItem.duracion_estimada}` : ""}
+                  </span>
+                  <h2>{temaItem.titulo}</h2>
+                  {temaItem.descripcion && <p>{temaItem.descripcion}</p>}
+                </div>
+
+                <RenderizadorBloques bloques={temaItem.bloques} />
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
