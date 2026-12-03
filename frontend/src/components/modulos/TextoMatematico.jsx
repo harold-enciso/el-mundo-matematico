@@ -7,54 +7,77 @@ import {
   segmentarTextoAutoMath,
 } from "../../utils/textoMatematicoParser";
 
-function renderizarFragmentoInline(texto, prefijoKey) {
-  const partesDelimitadas = texto.split(/(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$)/g);
+const REGEX_DELIMITADORES_MATH =
+  /(\$\$[\s\S]+?\$\$|\$(?!\s)[^$\n]+?(?<!\s)\$|\$[^$\s]\$)/g;
 
-  return partesDelimitadas.flatMap((parte, idxParte) => {
-    if (!parte) return [];
+function renderizarFallbackKatex(formulaOriginal) {
+  return (
+    <span className="texto-matematico-fallback" title="Fórmula en edición">
+      {formulaOriginal}
+    </span>
+  );
+}
 
-    if (parte.startsWith("$$") && parte.endsWith("$$")) {
-      const formulaBloque = normalizarLatex(parte.slice(2, -2).trim());
-      return [
+function renderizarParteDelimitada(parte, prefijoKey, idxParte) {
+  if (parte.startsWith("$$") && parte.endsWith("$$")) {
+    const formulaBloque = normalizarLatex(parte.slice(2, -2).trim());
+    if (!formulaBloque) return [];
+    return [
+      <span
+        key={`${prefijoKey}-block-${idxParte}`}
+        className="texto-matematico-bloque"
+      >
+        <BlockMath
+          math={formulaBloque}
+          renderError={() => renderizarFallbackKatex(formulaBloque)}
+        />
+      </span>,
+    ];
+  }
+
+  if (parte.startsWith("$") && parte.endsWith("$")) {
+    const formulaInline = normalizarLatex(parte.slice(1, -1).trim());
+    if (!formulaInline) return [];
+    return [
+      <span
+        key={`${prefijoKey}-inline-${idxParte}`}
+        className="texto-matematico-inline"
+      >
+        <InlineMath
+          math={formulaInline}
+          renderError={() => renderizarFallbackKatex(formulaInline)}
+        />
+      </span>,
+    ];
+  }
+
+  return segmentarTextoAutoMath(parte).map((seg, idxSeg) => {
+    if (seg.tipo === "math") {
+      return (
         <span
-          key={`${prefijoKey}-block-${idxParte}`}
-          className="texto-matematico-bloque"
-        >
-          <BlockMath math={formulaBloque} />
-        </span>,
-      ];
-    }
-
-    if (parte.startsWith("$") && parte.endsWith("$")) {
-      const formulaInline = normalizarLatex(parte.slice(1, -1).trim());
-      return [
-        <span
-          key={`${prefijoKey}-inline-${idxParte}`}
+          key={`${prefijoKey}-auto-${idxParte}-${idxSeg}`}
           className="texto-matematico-inline"
         >
-          <InlineMath math={formulaInline} />
-        </span>,
-      ];
-    }
-
-    const segmentos = segmentarTextoAutoMath(parte);
-    return segmentos.map((seg, idxSeg) => {
-      if (seg.tipo === "math") {
-        return (
-          <span
-            key={`${prefijoKey}-auto-${idxParte}-${idxSeg}`}
-            className="texto-matematico-inline"
-          >
-            <InlineMath math={seg.valor} />
-          </span>
-        );
-      }
-      return (
-        <Fragment key={`${prefijoKey}-txt-${idxParte}-${idxSeg}`}>
-          {seg.valor}
-        </Fragment>
+          <InlineMath
+            math={seg.valor}
+            renderError={() => renderizarFallbackKatex(seg.valor)}
+          />
+        </span>
       );
-    });
+    }
+    return (
+      <Fragment key={`${prefijoKey}-txt-${idxParte}-${idxSeg}`}>
+        {seg.valor}
+      </Fragment>
+    );
+  });
+}
+
+function renderizarFragmentoInline(texto, prefijoKey) {
+  const partesDelimitadas = texto.split(REGEX_DELIMITADORES_MATH);
+  return partesDelimitadas.flatMap((parte, idxParte) => {
+    if (!parte) return [];
+    return renderizarParteDelimitada(parte, prefijoKey, idxParte);
   });
 }
 
@@ -97,6 +120,48 @@ function renderizarContenidoItem(item, prefijoKey) {
   );
 }
 
+function consumirLista(lineas, inicio, predicado) {
+  const items = [];
+  let i = inicio;
+  while (i < lineas.length && predicado(lineas[i])) {
+    items.push(limpiarPrefijoLista(lineas[i]));
+    i += 1;
+  }
+  return { items, siguienteIndice: i };
+}
+
+function consumirParrafo(lineas, inicio) {
+  const lineasParrafo = [];
+  let i = inicio;
+  while (
+    i < lineas.length &&
+    lineas[i].trim() &&
+    !esItemVinieta(lineas[i]) &&
+    !esItemNumerado(lineas[i])
+  ) {
+    lineasParrafo.push(lineas[i].trim());
+    i += 1;
+  }
+  return { textoParrafo: lineasParrafo.join(" "), siguienteIndice: i };
+}
+
+function renderizarListaItems(items, prefijo, ordenada) {
+  const ListaTag = ordenada ? "ol" : "ul";
+  const clase = ordenada
+    ? "texto-matematico-lista ordenada"
+    : "texto-matematico-lista";
+
+  return (
+    <ListaTag key={prefijo} className={clase}>
+      {items.map((item, idxItem) => (
+        <li key={`${prefijo}-${item.slice(0, 20)}-${idxItem}`}>
+          {renderizarContenidoItem(item, `${prefijo}-${idxItem}`)}
+        </li>
+      ))}
+    </ListaTag>
+  );
+}
+
 function renderizarBloqueEstructurado(texto) {
   const lineas = texto.split(/\r?\n/);
   const elementos = [];
@@ -111,60 +176,26 @@ function renderizarBloqueEstructurado(texto) {
     }
 
     if (esItemVinieta(lineaActual)) {
-      const items = [];
-      const inicio = i;
-      while (i < lineas.length && esItemVinieta(lineas[i])) {
-        items.push(limpiarPrefijoLista(lineas[i]));
-        i += 1;
-      }
-      elementos.push(
-        <ul key={`ul-${inicio}`} className="texto-matematico-lista">
-          {items.map((item, idxItem) => (
-            <li key={`ul-${inicio}-${item.slice(0, 20)}-${idxItem}`}>
-              {renderizarContenidoItem(item, `ul-${inicio}-${idxItem}`)}
-            </li>
-          ))}
-        </ul>
-      );
+      const { items, siguienteIndice } = consumirLista(lineas, i, esItemVinieta);
+      elementos.push(renderizarListaItems(items, `ul-${i}`, false));
+      i = siguienteIndice;
       continue;
     }
 
     if (esItemNumerado(lineaActual)) {
-      const items = [];
-      const inicio = i;
-      while (i < lineas.length && esItemNumerado(lineas[i])) {
-        items.push(limpiarPrefijoLista(lineas[i]));
-        i += 1;
-      }
-      elementos.push(
-        <ol key={`ol-${inicio}`} className="texto-matematico-lista ordenada">
-          {items.map((item, idxItem) => (
-            <li key={`ol-${inicio}-${item.slice(0, 20)}-${idxItem}`}>
-              {renderizarContenidoItem(item, `ol-${inicio}-${idxItem}`)}
-            </li>
-          ))}
-        </ol>
-      );
+      const { items, siguienteIndice } = consumirLista(lineas, i, esItemNumerado);
+      elementos.push(renderizarListaItems(items, `ol-${i}`, true));
+      i = siguienteIndice;
       continue;
     }
 
-    const lineasParrafo = [];
-    const inicio = i;
-    while (
-      i < lineas.length &&
-      lineas[i].trim() &&
-      !esItemVinieta(lineas[i]) &&
-      !esItemNumerado(lineas[i])
-    ) {
-      lineasParrafo.push(lineas[i].trim());
-      i += 1;
-    }
-
+    const { textoParrafo, siguienteIndice } = consumirParrafo(lineas, i);
     elementos.push(
-      <p key={`p-${inicio}`} className="texto-matematico-parrafo">
-        {renderizarFragmentoInline(lineasParrafo.join(" "), `p-${inicio}`)}
+      <p key={`p-${i}`} className="texto-matematico-parrafo">
+        {renderizarFragmentoInline(textoParrafo, `p-${i}`)}
       </p>
     );
+    i = siguienteIndice;
   }
 
   return elementos;
