@@ -8,7 +8,7 @@ const ANCHO_A4_MM = 210;
 const ALTO_A4_MM = 297;
 const ANCHO_UTIL_MM = ANCHO_A4_MM - MARGEN_IZQ_MM - MARGEN_DER_MM;
 const ALTO_UTIL_MM = ALTO_A4_MM - MARGEN_SUP_MM - MARGEN_INF_MM;
-const FACTOR_SEGURIDAD_ALTURA = 0.93;
+const FACTOR_SEGURIDAD_ALTURA = 0.94;
 const ESCALA_CANVAS = 2;
 
 const OPCIONES_HTML2CANVAS = {
@@ -115,6 +115,14 @@ function debeMantenerConSiguiente(nodo) {
   );
 }
 
+function obtenerContenedorCuerpoTexto(moduloTexto) {
+  return (
+    moduloTexto.querySelector(".texto-contenido > .texto-matematico-contenedor") ||
+    moduloTexto.querySelector("div.texto-matematico-contenedor") ||
+    moduloTexto.querySelector(".texto-contenido")
+  );
+}
+
 function extraerUnidadesDeModuloTexto(moduloTexto, saltoInicial, estadoExtraccion) {
   estadoExtraccion.moduloSeq += 1;
   const moduloId = estadoExtraccion.moduloSeq;
@@ -133,10 +141,10 @@ function extraerUnidadesDeModuloTexto(moduloTexto, saltoInicial, estadoExtraccio
     saltoPendiente = false;
   }
 
-  const contenedorMath = moduloTexto.querySelector(".texto-matematico-contenedor");
-  if (!contenedorMath) return resultado;
+  const contenedorCuerpo = obtenerContenedorCuerpoTexto(moduloTexto);
+  if (!contenedorCuerpo) return resultado;
 
-  for (const hijo of Array.from(contenedorMath.children)) {
+  for (const hijo of Array.from(contenedorCuerpo.children)) {
     const tag = hijo.tagName.toLowerCase();
     if (tag === "ul" || tag === "ol") {
       estadoExtraccion.listaSeq += 1;
