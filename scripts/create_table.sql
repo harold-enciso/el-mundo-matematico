@@ -107,3 +107,34 @@ CREATE TABLE IF NOT EXISTS progreso_temas (
 
 CREATE INDEX IF NOT EXISTS idx_progreso_user_id ON progreso_temas(user_id);
 CREATE INDEX IF NOT EXISTS idx_progreso_user_curso ON progreso_temas(user_id, curso_id);
+
+
+-- 4. Tablero Kanban libre del usuario
+CREATE TABLE IF NOT EXISTS kanban_columnas (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    titulo VARCHAR(80) NOT NULL,
+    color VARCHAR(20) NOT NULL DEFAULT '#a855f7',
+    posicion DOUBLE PRECISION NOT NULL DEFAULT 1024.0,
+    creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_kanban_columnas_user ON kanban_columnas(user_id, posicion);
+
+CREATE TABLE IF NOT EXISTS kanban_tarjetas (
+    id BIGSERIAL PRIMARY KEY,
+    columna_id BIGINT NOT NULL REFERENCES kanban_columnas(id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    titulo VARCHAR(150) NOT NULL,
+    descripcion TEXT NULL,
+    etiqueta VARCHAR(40) NULL,
+    color_etiqueta VARCHAR(20) NOT NULL DEFAULT '#a855f7',
+    fecha_limite DATE NULL,
+    checklist JSONB NOT NULL DEFAULT '[]'::jsonb,
+    posicion DOUBLE PRECISION NOT NULL DEFAULT 1024.0,
+    creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    actualizado_en TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_kanban_tarjetas_user ON kanban_tarjetas(user_id);
+CREATE INDEX IF NOT EXISTS idx_kanban_tarjetas_columna ON kanban_tarjetas(columna_id, posicion);
