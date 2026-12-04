@@ -5,6 +5,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     JSON,
@@ -15,6 +16,8 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
 from database import Base
+
+FK_USERS_ID = "users.id"
 
 # TABLAS BD POSTGRES
 
@@ -66,7 +69,7 @@ class Notifications(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("users.id", ondelete="CASCADE"),
+        ForeignKey(FK_USERS_ID, ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
@@ -136,7 +139,7 @@ class DocumentoLegal(Base):
     contenido: Mapped[str] = mapped_column(Text, nullable=False)
     actualizado_por: Mapped[int | None] = mapped_column(
         BigInteger,
-        ForeignKey("users.id", ondelete="SET NULL"),
+        ForeignKey(FK_USERS_ID, ondelete="SET NULL"),
         nullable=True,
     )
     actualizado_en: Mapped[datetime] = mapped_column(
@@ -155,7 +158,7 @@ class ProgresoTema(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("users.id", ondelete="CASCADE"),
+        ForeignKey(FK_USERS_ID, ondelete="CASCADE"),
         nullable=False,
         index=True,
     )
@@ -179,4 +182,60 @@ class ProgresoTema(Base):
     )
     fecha_completado: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+
+
+class KanbanColumna(Base):
+    __tablename__ = "kanban_columnas"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey(FK_USERS_ID, ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    titulo: Mapped[str] = mapped_column(String(80), nullable=False)
+    color: Mapped[str] = mapped_column(String(20), nullable=False, default="#a855f7")
+    posicion: Mapped[float] = mapped_column(Float, nullable=False, default=1024.0)
+    creado_en: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class KanbanTarjeta(Base):
+    __tablename__ = "kanban_tarjetas"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, index=True)
+    columna_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("kanban_columnas.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey(FK_USERS_ID, ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    titulo: Mapped[str] = mapped_column(String(150), nullable=False)
+    descripcion: Mapped[str | None] = mapped_column(Text, nullable=True)
+    etiqueta: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    color_etiqueta: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="#a855f7"
+    )
+    fecha_limite: Mapped[date | None] = mapped_column(Date, nullable=True)
+    checklist: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, nullable=False, default=list
+    )
+    posicion: Mapped[float] = mapped_column(Float, nullable=False, default=1024.0)
+    creado_en: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    actualizado_en: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
     )

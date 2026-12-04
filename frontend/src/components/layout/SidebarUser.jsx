@@ -2,6 +2,7 @@ import { X, GraduationCap } from "lucide-react";
 import "./Sidebar.css";
 import SidebarItem from "./SidebarItem.jsx";
 import progreso from "../../assets/progreso.svg";
+import metas from "../../assets/metas.svg";
 
 export default function SidebarUser({ abierto = true, esMovil = false, onCerrar }) {
   const clasesSidebar = [
@@ -49,6 +50,14 @@ export default function SidebarUser({ abierto = true, esMovil = false, onCerrar 
           to="/dashboard/progreso"
           source={progreso}
           text="Mi Progreso"
+          onClick={handleSeleccionarItem}
+        />
+
+        <span className="sidebar-section-title">ORGANIZACIÓN</span>
+        <SidebarItem
+          to="/dashboard/tablero"
+          source={metas}
+          text="Mi Tablero"
           onClick={handleSeleccionarItem}
         />
       </nav>

@@ -18,6 +18,7 @@ import PoliticaPrivacidad from "./pages/auth/PoliticaPrivacidad";
 
 import DashboardUserLayout from "./pages/user/dashboard/DashboardUserLayout";
 import MiProgreso from "./pages/user/dashboard/sections/MiProgreso";
+import MiTablero from "./pages/user/dashboard/sections/MiTablero";
 import MiPerfil from "./pages/user/MiPerfil";
 
 import Juegos from "./pages/games/Juegos";
@@ -66,6 +67,7 @@ function AppLayout() {
           <Route path="/dashboard" element={<DashboardUserLayout />}>
             <Route index element={<Navigate to="/dashboard/progreso" replace />} />
             <Route path="progreso" element={<MiProgreso />} />
+            <Route path="tablero" element={<MiTablero />} />
             <Route path="perfil" element={<Navigate to="/perfil" replace />} />
           </Route>
 
