@@ -13,6 +13,7 @@ from routers import (
     progreso_router,
     stats_router,
     kanban_router,
+    juegos_router,
 )
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
@@ -75,6 +76,7 @@ app.include_router(legal_router.router)
 app.include_router(progreso_router.router)
 app.include_router(stats_router.router)
 app.include_router(kanban_router.router)
+app.include_router(juegos_router.router)
 
 
 @app.get("/")

@@ -72,14 +72,59 @@
 }
 
 .nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 2px;
   color: #cbd5e1;
   font-weight: 600;
   font-size: 1rem;
+  text-decoration: none;
   transition: color 0.2s ease;
 }
 
 .nav-link:hover {
   color: #ffffff;
+}
+
+.nav-link.activo {
+  color: #ffffff;
+}
+
+.nav-link.activo::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #a855f7 0%, #c084fc 100%);
+  box-shadow: 0 0 10px rgba(168, 85, 247, 0.75);
+}
+
+.nav-item-cursos {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.nav-item-cursos.activo button,
+.nav-item-cursos.activo a {
+  color: #ffffff;
+}
+
+.nav-item-cursos.activo::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #a855f7 0%, #c084fc 100%);
+  box-shadow: 0 0 10px rgba(168, 85, 247, 0.75);
+  pointer-events: none;
 }
 
 /* USUARIO Y BOTONES DERECHA */

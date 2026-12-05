@@ -3,6 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { UserContext } from "../../../../context/UserContext";
 import { useToast } from "../../../../context/useToast";
 import { useModal } from "../../../../context/useModal";
+import {
+  IconoCurso,
+  ICONOS_CURSO_DISPONIBLES,
+} from "../../../../components/common/IconoCurso";
 import "./GestionCursos.css";
 
 function generarSlugCurso(texto) {
@@ -13,6 +17,50 @@ function generarSlugCurso(texto) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 20);
+}
+
+function SelectorIconoCurso({ valorActual, onSeleccionar }) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        gap: "8px",
+        marginTop: "6px",
+      }}
+    >
+      {ICONOS_CURSO_DISPONIBLES.map(({ clave, etiqueta, Componente }) => {
+        const activo = String(valorActual || "").toLowerCase() === clave;
+        return (
+          <button
+            key={clave}
+            type="button"
+            title={etiqueta}
+            aria-label={etiqueta}
+            onClick={() => onSeleccionar(clave)}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              width: "36px",
+              height: "36px",
+              borderRadius: "8px",
+              border: activo
+                ? "2px solid #a855f7"
+                : "1px solid rgba(255, 255, 255, 0.16)",
+              background: activo
+                ? "rgba(168, 85, 247, 0.24)"
+                : "rgba(255, 255, 255, 0.05)",
+              color: activo ? "#e9d5ff" : "#cbd5e1",
+              cursor: "pointer",
+            }}
+          >
+            <Componente size={18} />
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 export default function GestionCursos() {
@@ -27,12 +75,11 @@ export default function GestionCursos() {
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [idEditadoManualmente, setIdEditadoManualmente] = useState(false);
 
-  // Estado para edición rápida de un curso existente
   const [cursoEditandoId, setCursoEditandoId] = useState(null);
   const [datosEdicion, setDatosEdicion] = useState({
     nombre: "",
     descripcion: "",
-    icono_url: "📚",
+    icono_url: "book",
   });
   const [guardandoEdicion, setGuardandoEdicion] = useState(false);
 
@@ -40,10 +87,9 @@ export default function GestionCursos() {
     id: "",
     nombre: "",
     descripcion: "",
-    icono_url: "📚",
+    icono_url: "calculator",
   });
 
-  // 1. Cargar catálogo ordenado
   useEffect(() => {
     fetch(`${apiUrl}/cursos/listar`, {
       method: "GET",
@@ -62,7 +108,7 @@ export default function GestionCursos() {
         showToast("Error al obtener los cursos", "error");
         setCargando(false);
       });
-  }, [apiUrl, user.token]);
+  }, [apiUrl, user.token, showToast]);
 
   const handleNombreChange = (valor) => {
     setNuevoCurso((prev) => ({
@@ -72,7 +118,6 @@ export default function GestionCursos() {
     }));
   };
 
-  // 2. Crear curso
   const handleCrearCurso = (e) => {
     e.preventDefault();
 
@@ -85,7 +130,7 @@ export default function GestionCursos() {
       id: nuevoCurso.id.trim().toLowerCase(),
       nombre: nuevoCurso.nombre.trim(),
       descripcion: nuevoCurso.descripcion.trim(),
-      icono_url: nuevoCurso.icono_url.trim() || "📚",
+      icono_url: nuevoCurso.icono_url.trim() || "book",
       orden: cursos.length + 1,
     };
 
@@ -103,7 +148,7 @@ export default function GestionCursos() {
       })
       .then((data) => {
         setCursos((prev) => [...prev, data]);
-        setNuevoCurso({ id: "", nombre: "", descripcion: "", icono_url: "📚" });
+        setNuevoCurso({ id: "", nombre: "", descripcion: "", icono_url: "calculator" });
         setIdEditadoManualmente(false);
         setMostrarFormulario(false);
         showToast("Curso creado exitosamente", "success");
@@ -114,13 +159,12 @@ export default function GestionCursos() {
       });
   };
 
-  // 3. Activar y guardar edición de un curso
   const iniciarEdicionCurso = (curso) => {
     setCursoEditandoId(curso.id);
     setDatosEdicion({
       nombre: curso.nombre || "",
       descripcion: curso.descripcion || "",
-      icono_url: curso.icono_url || "📚",
+      icono_url: curso.icono_url || "book",
     });
   };
 
@@ -144,7 +188,7 @@ export default function GestionCursos() {
       body: JSON.stringify({
         nombre: datosEdicion.nombre.trim(),
         descripcion: datosEdicion.descripcion.trim(),
-        icono_url: datosEdicion.icono_url.trim() || "📚",
+        icono_url: datosEdicion.icono_url.trim() || "book",
       }),
     })
       .then((res) => {
@@ -165,7 +209,6 @@ export default function GestionCursos() {
       .finally(() => setGuardandoEdicion(false));
   };
 
-  // 4. Reordenar cursos (↑ / ↓)
   const handleMoverCurso = (index, direccion) => {
     const nuevoIndex = index + direccion;
     if (nuevoIndex < 0 || nuevoIndex >= cursos.length) return;
@@ -201,7 +244,6 @@ export default function GestionCursos() {
       });
   };
 
-  // 5. Eliminar curso
   const handleEliminarCurso = (cursoId) => {
     fetch(`${apiUrl}/cursos/${cursoId}`, {
       method: "DELETE",
@@ -229,14 +271,6 @@ export default function GestionCursos() {
           <div className="fila-edicion-curso-top">
             <input
               type="text"
-              className="input-admin input-emoji-curso"
-              value={datosEdicion.icono_url}
-              onChange={(e) => setDatosEdicion({ ...datosEdicion, icono_url: e.target.value })}
-              placeholder="📚"
-              aria-label="Icono del curso"
-            />
-            <input
-              type="text"
               className="input-admin"
               value={datosEdicion.nombre}
               onChange={(e) => setDatosEdicion({ ...datosEdicion, nombre: e.target.value })}
@@ -244,6 +278,13 @@ export default function GestionCursos() {
               aria-label="Nombre del curso"
             />
           </div>
+
+          <SelectorIconoCurso
+            valorActual={datosEdicion.icono_url}
+            onSeleccionar={(clave) =>
+              setDatosEdicion({ ...datosEdicion, icono_url: clave })
+            }
+          />
 
           <textarea
             className="input-admin textarea"
@@ -280,7 +321,9 @@ export default function GestionCursos() {
       <div className="tarjeta-curso-admin" key={curso.id}>
         <div className="header-tarjeta-curso">
           <div className="curso-orden-badge-grupo">
-            <span className="categoria-tag">{curso.icono_url || "📚"}</span>
+            <span className="categoria-tag">
+              <IconoCurso valor={curso.icono_url} size={18} />
+            </span>
             <small className="curso-id-pill">#{curso.orden || index + 1} · {curso.id}</small>
           </div>
 
@@ -410,14 +453,12 @@ export default function GestionCursos() {
           </div>
 
           <div className="campo-form">
-            <label htmlFor="curso-icono">Icono (Emoji)</label>
-            <input
-              id="curso-icono"
-              type="text"
-              placeholder="Ej: 📐, 🧮, ⚡"
-              value={nuevoCurso.icono_url}
-              onChange={(e) => setNuevoCurso({ ...nuevoCurso, icono_url: e.target.value })}
-              className="input-admin"
+            <span className="label-admin">Icono del Curso</span>
+            <SelectorIconoCurso
+              valorActual={nuevoCurso.icono_url}
+              onSeleccionar={(clave) =>
+                setNuevoCurso({ ...nuevoCurso, icono_url: clave })
+              }
             />
           </div>
 

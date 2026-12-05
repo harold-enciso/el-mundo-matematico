@@ -1,7 +1,8 @@
 import "./Dropdown.css";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, ArrowRight, Compass } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
+import { IconoCurso } from "../common/IconoCurso";
 
 export default function DropdownCursos() {
   const [open, setOpen] = useState(false);
@@ -42,7 +43,7 @@ export default function DropdownCursos() {
   };
 
   const toggleCurso = (id) => {
-    const estaAbiertoActualmente = !!cursosAbiertos[id];
+    const estaAbiertoActualmente = Boolean(cursosAbiertos[id]);
     setCursosAbiertos((prev) => ({
       ...prev,
       [id]: !estaAbiertoActualmente,
@@ -70,6 +71,7 @@ export default function DropdownCursos() {
         });
     }
   };
+
   const renderSublistaTemas = (cursoId, temas) => {
     if (temasPorCurso[cursoId] === undefined) {
       return <span className="tema-loading-text">Cargando temas...</span>;
@@ -90,6 +92,7 @@ export default function DropdownCursos() {
       </Link>
     ));
   };
+
   useEffect(() => {
     function handleClickOutside(e) {
       if (menuRef.current && !menuRef.current.contains(e.target) && open) {
@@ -120,11 +123,13 @@ export default function DropdownCursos() {
             <span>Catálogo de Cursos</span>
           </div>
           <Link to="/cursos" onClick={handleClose} className="ver-todos-btn">
-            🚀 Ver todos los cursos →
+            <Compass size={16} aria-hidden="true" />
+            <span>Ver todos los cursos</span>
+            <ArrowRight size={15} aria-hidden="true" />
           </Link>
           <div className="cursos-lista">
             {cursos.map((curso) => {
-              const estaAbierto = !!cursosAbiertos[curso.id];
+              const estaAbierto = Boolean(cursosAbiertos[curso.id]);
               const temas = temasPorCurso[curso.id] || [];
 
               return (
@@ -134,17 +139,18 @@ export default function DropdownCursos() {
                     className={`curso-btn ${estaAbierto ? "activo" : ""}`}
                     onClick={() => toggleCurso(curso.id)}
                   >
-                    <span>
-                      {curso.icono_url || curso.icono} {curso.nombre}
+                    <span className="curso-btn-info">
+                      <IconoCurso valor={curso.icono_url || curso.icono} size={18} />
+                      <span>{curso.nombre}</span>
                     </span>
                     {estaAbierto ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                   </button>
 
                   {estaAbierto && (
                     <div className="temas-sublista">
-                        {renderSublistaTemas(curso.id, temas)}
+                      {renderSublistaTemas(curso.id, temas)}
                     </div>
-                    )}
+                  )}
                 </div>
               );
             })}

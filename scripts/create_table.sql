@@ -138,3 +138,21 @@ CREATE TABLE IF NOT EXISTS kanban_tarjetas (
 
 CREATE INDEX IF NOT EXISTS idx_kanban_tarjetas_user ON kanban_tarjetas(user_id);
 CREATE INDEX IF NOT EXISTS idx_kanban_tarjetas_columna ON kanban_tarjetas(columna_id, posicion);
+
+
+-- 5. Puntajes de Juegos (Ampliable a infinitos juegos)
+CREATE TABLE IF NOT EXISTS puntajes_juegos (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    juego_id VARCHAR(40) NOT NULL,
+    dificultad VARCHAR(20) NOT NULL DEFAULT 'normal',
+    puntaje INTEGER NOT NULL DEFAULT 0,
+    tiempo_segundos INTEGER NOT NULL DEFAULT 0,
+    errores INTEGER NOT NULL DEFAULT 0,
+    pistas_usadas INTEGER NOT NULL DEFAULT 0,
+    detalles JSONB NOT NULL DEFAULT '{}'::jsonb,
+    creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_puntajes_juegos_user_juego
+    ON puntajes_juegos(user_id, juego_id, puntaje DESC, tiempo_segundos ASC);

@@ -1,83 +1,1015 @@
-import "./Juegos.css";
-import { useState, useEffect, useRef } from "react";
-export default function Sudoku(){
-    const [cargando,setCargando] = useState(true);
-    const apiUrl = import.meta.env.VITE_API_URL;
-    const [pdfViewerUrl, setPdfViewerUrl] = useState("");
-    const fetchIniciado = useRef(false);
-    const pdfFileName = 'Sudoku.pdf';
-    const pdfUrl = `${apiUrl}/pdf/${pdfFileName}`;
+import { useState, useEffect, useContext, useCallback, useMemo } from "react";
+import { Link } from "react-router-dom";
+import {
+  ArrowLeft,
+  Grid3X3,
+  Clock,
+  AlertCircle,
+  Lightbulb,
+  Pencil,
+  Eraser,
+  RotateCcw,
+  Pause,
+  Play,
+  Trophy,
+  Trash2,
+} from "lucide-react";
+import { UserContext } from "../../context/UserContext";
+import { useToast } from "../../context/useToast";
+import { useModal } from "../../context/useModal";
+import {
+  DIFICULTADES_SUDOKU,
+  generarPartidaSudoku,
+  calcularPuntajeSudoku,
+  formatearTiempo,
+  evaluarMensajeGuardado,
+} from "../../utils/sudokuEngine";
+import GuiaSudoku from "./GuiaSudoku";
+import "./Sudoku.css";
 
-    useEffect(() => {
-        if (fetchIniciado.current) return;
-        fetchIniciado.current = true;
-        let objectUrl = null;
+const JUEGO_ID = "sudoku";
+const STORAGE_KEY = "emm_sudoku_partidas_v2";
+const MAX_ERRORES = 3;
+const MAX_PISTAS = 3;
+const CLAVES_DIFICULTAD = Object.keys(DIFICULTADES_SUDOKU);
 
-        // 1. Descargamos el PDF mediante una petición estándar para evitar el bloqueo del servidor
-        fetch(pdfUrl)
-            .then(response => response.blob())
-            .then(blob => {
-                // 2. Creamos un archivo temporal local en la memoria del navegador (blob:http...)
-                objectUrl = URL.createObjectURL(blob);
-                
-                // 3. Pasamos esta ruta temporal al visor nativo. 
-                // Al no tener "https://" en el parámetro, el servidor de producción no lo bloqueará.
-                setPdfViewerUrl(`/pdfjs/web/viewer.html?file=${encodeURIComponent(objectUrl)}`);
-                setCargando(false);
+function crearSlotPartida(dificultadClave) {
+  const generada = generarPartidaSudoku(dificultadClave);
+  return {
+    solucion: generada.solucion,
+    inicial: generada.inicial,
+    tablero: generada.tablero,
+    notas: generada.notas,
+    errores: 0,
+    pistasUsadas: 0,
+    tiempoSegundos: 0,
+  };
+}
+
+function esSlotValido(slot) {
+  return (
+    Array.isArray(slot?.tablero) &&
+    slot.tablero.length === 9 &&
+    Array.isArray(slot?.solucion) &&
+    slot.solucion.length === 9 &&
+    Array.isArray(slot?.inicial) &&
+    slot.inicial.length === 9
+  );
+}
+
+function esTableroResuelto(tablero, solucion) {
+  for (let f = 0; f < 9; f += 1) {
+    for (let c = 0; c < 9; c += 1) {
+      if (tablero[f][c] !== solucion[f][c]) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function tieneProgresoEnSlot(slot) {
+  if (!slot) return false;
+  if (slot.errores > 0 || slot.pistasUsadas > 0) return true;
+
+  for (let f = 0; f < 9; f += 1) {
+    for (let c = 0; c < 9; c += 1) {
+      if (slot.tablero[f][c] !== slot.inicial[f][c]) {
+        return true;
+      }
+      if (Array.isArray(slot.notas?.[f]?.[c]) && slot.notas[f][c].length > 0) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function cargarEstadoInicialSudoku() {
+  let guardado = null;
+  try {
+    const crudo = localStorage.getItem(STORAGE_KEY);
+    if (crudo) {
+      guardado = JSON.parse(crudo);
+    }
+  } catch {
+    guardado = null;
+  }
+
+  const dificultadActiva = DIFICULTADES_SUDOKU[guardado?.dificultadActiva]
+    ? guardado.dificultadActiva
+    : "medio";
+
+  const partidas = {};
+  for (const clave of CLAVES_DIFICULTAD) {
+    const candidato = guardado?.partidas?.[clave];
+    const valido =
+      esSlotValido(candidato) &&
+      (candidato.errores || 0) < MAX_ERRORES &&
+      !esTableroResuelto(candidato.tablero, candidato.solucion);
+
+    partidas[clave] = valido
+      ? {
+          solucion: candidato.solucion,
+          inicial: candidato.inicial,
+          tablero: candidato.tablero,
+          notas:
+            candidato.notas ||
+            Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => [])),
+          errores: candidato.errores || 0,
+          pistasUsadas: candidato.pistasUsadas || 0,
+          tiempoSegundos: candidato.tiempoSegundos || 0,
+        }
+      : crearSlotPartida(clave);
+  }
+
+  return { dificultadActiva, partidas };
+}
+
+function formatearFechaRegistro(isoString) {
+  if (!isoString) return "";
+  try {
+    const fecha = new Date(isoString);
+    return fecha.toLocaleString("es-PE", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+
+export default function Sudoku() {
+  const { user } = useContext(UserContext);
+  const { showToast } = useToast();
+  const { showModal } = useModal();
+  const apiUrl = import.meta.env.VITE_API_URL;
+
+  const estadoInicial = useMemo(() => cargarEstadoInicialSudoku(), []);
+
+  const [dificultad, setDificultad] = useState(estadoInicial.dificultadActiva);
+  const [partidasPorDificultad, setPartidasPorDificultad] = useState(
+    estadoInicial.partidas
+  );
+
+  const [celdaActiva, setCeldaActiva] = useState(null);
+  const [modoNotas, setModoNotas] = useState(false);
+  const [pausado, setPausado] = useState(false);
+  const [juegoTerminado, setJuegoTerminado] = useState(false);
+  const [victoriaData, setVictoriaData] = useState(null);
+
+  const [puntajesGuardados, setPuntajesGuardados] = useState([]);
+  const [limiteSlots, setLimiteSlots] = useState(
+    (user?.role || "").toLowerCase() === "admin" ? 10 : 3
+  );
+  const [cargandoRecords, setCargandoRecords] = useState(false);
+  const [guardandoRecord, setGuardandoRecord] = useState(false);
+
+  const partidaActual = partidasPorDificultad[dificultad];
+  const {
+    solucion,
+    inicial,
+    tablero,
+    notas,
+    errores,
+    pistasUsadas,
+    tiempoSegundos,
+  } = partidaActual;
+
+  const controlesBloqueados = pausado || juegoTerminado || Boolean(victoriaData);
+
+  const actualizarSlotActual = useCallback(
+    (actualizador) => {
+      setPartidasPorDificultad((prev) => ({
+        ...prev,
+        [dificultad]: actualizador(prev[dificultad]),
+      }));
+    },
+    [dificultad]
+  );
+
+  useEffect(() => {
+    if (!user?.token) {
+      setPuntajesGuardados([]);
+      return;
+    }
+
+    setCargandoRecords(true);
+    fetch(`${apiUrl}/juegos/puntajes/${JUEGO_ID}`, {
+      headers: { Authorization: `Bearer ${user.token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) {
+          setPuntajesGuardados(data.puntajes || []);
+          setLimiteSlots(data.limite_slots || 3);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setCargandoRecords(false));
+  }, [apiUrl, user?.token]);
+
+  useEffect(() => {
+    if (controlesBloqueados) return undefined;
+
+    const intervalo = setInterval(() => {
+      actualizarSlotActual((slot) => ({
+        ...slot,
+        tiempoSegundos: slot.tiempoSegundos + 1,
+      }));
+    }, 1000);
+
+    return () => clearInterval(intervalo);
+  }, [controlesBloqueados, actualizarSlotActual]);
+
+  useEffect(() => {
+    try {
+      const partidasParaGuardar = {};
+      for (const clave of CLAVES_DIFICULTAD) {
+        const slot = partidasPorDificultad[clave];
+        const esActualFinalizada =
+          clave === dificultad && (juegoTerminado || Boolean(victoriaData));
+        partidasParaGuardar[clave] = esActualFinalizada
+          ? crearSlotPartida(clave)
+          : slot;
+      }
+
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          dificultadActiva: dificultad,
+          partidas: partidasParaGuardar,
+        })
+      );
+    } catch {
+      // Ignorar si el almacenamiento local está lleno
+    }
+  }, [dificultad, partidasPorDificultad, juegoTerminado, victoriaData]);
+
+  const reiniciarTableroEnDificultad = useCallback((dificultadObjetivo) => {
+    const dif = dificultadObjetivo || "medio";
+    setPartidasPorDificultad((prev) => ({
+      ...prev,
+      [dif]: crearSlotPartida(dif),
+    }));
+    setDificultad(dif);
+    setCeldaActiva(null);
+    setPausado(false);
+    setJuegoTerminado(false);
+    setVictoriaData(null);
+  }, []);
+
+  const handleCambiarDificultad = (nuevaDificultad) => {
+    if (nuevaDificultad === dificultad) return;
+
+    if (juegoTerminado || victoriaData) {
+      setPartidasPorDificultad((prev) => ({
+        ...prev,
+        [dificultad]: crearSlotPartida(dificultad),
+      }));
+    }
+
+    setDificultad(nuevaDificultad);
+    setCeldaActiva(null);
+    setPausado(false);
+    setJuegoTerminado(false);
+    setVictoriaData(null);
+  };
+
+  const handleSolicitarNuevoTablero = () => {
+    if (tieneProgresoEnSlot(partidaActual)) {
+      showModal({
+        title: "Generar nuevo tablero",
+        message:
+          "Ya tienes avances en este tablero. ¿Estás seguro de que deseas iniciar uno nuevo? Se perderá el progreso actual de esta dificultad.",
+        onConfirm: () => reiniciarTableroEnDificultad(dificultad),
+      });
+      return;
+    }
+
+    reiniciarTableroEnDificultad(dificultad);
+  };
+
+  const verificarVictoria = useCallback(
+    (tableroActual, erroresActuales, pistasActuales, tiempoActual) => {
+      if (!esTableroResuelto(tableroActual, solucion)) {
+        return;
+      }
+
+      const puntajeFinal = calcularPuntajeSudoku({
+        dificultad,
+        tiempoSegundos: tiempoActual,
+        errores: erroresActuales,
+        pistasUsadas: pistasActuales,
+      });
+
+      setVictoriaData({
+        puntaje: puntajeFinal,
+        tiempoSegundos: tiempoActual,
+        errores: erroresActuales,
+        pistasUsadas: pistasActuales,
+        dificultad,
+        guardado: false,
+      });
+    },
+    [dificultad, solucion]
+  );
+
+  const limpiarNotasRelacionadas = (notasPrevias, fila, col, numero) => {
+    const inicioFila = Math.floor(fila / 3) * 3;
+    const inicioCol = Math.floor(col / 3) * 3;
+
+    return notasPrevias.map((filaNotas, fIdx) =>
+      filaNotas.map((celdaNotas, cIdx) => {
+        if (fIdx === fila && cIdx === col) return [];
+        const mismaFila = fIdx === fila;
+        const mismaCol = cIdx === col;
+        const mismaCaja =
+          fIdx >= inicioFila &&
+          fIdx < inicioFila + 3 &&
+          cIdx >= inicioCol &&
+          cIdx < inicioCol + 3;
+
+        if (mismaFila || mismaCol || mismaCaja) {
+          return celdaNotas.filter((n) => n !== numero);
+        }
+        return celdaNotas;
+      })
+    );
+  };
+
+  const ingresarNumero = useCallback(
+    (numero) => {
+      if (!celdaActiva || controlesBloqueados) return;
+      const [fila, col] = celdaActiva;
+
+      if (inicial[fila][col] !== 0) return;
+      if (tablero[fila][col] === solucion[fila][col]) return;
+
+      if (modoNotas) {
+        if (tablero[fila][col] !== 0) return;
+        actualizarSlotActual((slot) => ({
+          ...slot,
+          notas: slot.notas.map((filaNotas, fIdx) =>
+            filaNotas.map((lista, cIdx) => {
+              if (fIdx !== fila || cIdx !== col) return lista;
+              return lista.includes(numero)
+                ? lista.filter((n) => n !== numero)
+                : [...lista, numero].sort((a, b) => a - b);
             })
-            .catch(error => {
-                console.error("Error obteniendo el PDF:", error);
-                setCargando(false);
-            });
+          ),
+        }));
+        return;
+      }
 
-        return () => {
-            if (objectUrl) {
-                URL.revokeObjectURL(objectUrl);
-            }
-        };
-    }, [pdfUrl]);
+      const nuevoTablero = tablero.map((f) => [...f]);
+      nuevoTablero[fila][col] = numero;
 
-    return(
-        <div className="fondo-juegos">
-            
-            <div className="area-juego">
-                <h1>SUDOKU</h1>
-                
-                <div className="area-pdf">
-                    {cargando && (
-                        <div className="fondo-carga">
-                            <div className="simbolo-carga"></div>
-                            <p>Cargando PDF...</p>
-                        </div>
-                    )}
-                    {pdfViewerUrl && (
-                        <iframe
-                            src={pdfViewerUrl}
-                            width="100%"
-                            height="100%" 
-                            title="PDF"
-                            style={{ border: "none" }}
-                        />
-                    )}
+      if (numero === solucion[fila][col]) {
+        actualizarSlotActual((slot) => ({
+          ...slot,
+          tablero: nuevoTablero,
+          notas: limpiarNotasRelacionadas(slot.notas, fila, col, numero),
+        }));
+        verificarVictoria(nuevoTablero, errores, pistasUsadas, tiempoSegundos);
+      } else {
+        const nuevosErrores = errores + 1;
+        actualizarSlotActual((slot) => ({
+          ...slot,
+          tablero: nuevoTablero,
+          errores: nuevosErrores,
+        }));
+        if (nuevosErrores >= MAX_ERRORES) {
+          setJuegoTerminado(true);
+        }
+      }
+    },
+    [
+      celdaActiva,
+      controlesBloqueados,
+      inicial,
+      tablero,
+      solucion,
+      modoNotas,
+      errores,
+      pistasUsadas,
+      tiempoSegundos,
+      actualizarSlotActual,
+      verificarVictoria,
+    ]
+  );
+
+  const borrarCeldaActiva = useCallback(() => {
+    if (!celdaActiva || controlesBloqueados) return;
+    const [fila, col] = celdaActiva;
+
+    if (inicial[fila][col] !== 0) return;
+    if (tablero[fila][col] === solucion[fila][col]) return;
+
+    actualizarSlotActual((slot) => ({
+      ...slot,
+      tablero: slot.tablero.map((f, fIdx) =>
+        f.map((val, cIdx) => (fIdx === fila && cIdx === col ? 0 : val))
+      ),
+      notas: slot.notas.map((f, fIdx) =>
+        f.map((lista, cIdx) => (fIdx === fila && cIdx === col ? [] : lista))
+      ),
+    }));
+  }, [
+    celdaActiva,
+    controlesBloqueados,
+    inicial,
+    tablero,
+    solucion,
+    actualizarSlotActual,
+  ]);
+
+  const usarPista = () => {
+    if (controlesBloqueados || pistasUsadas >= MAX_PISTAS) {
+      return;
+    }
+
+    let objetivo = celdaActiva;
+    if (
+      !objetivo ||
+      tablero[objetivo[0]][objetivo[1]] === solucion[objetivo[0]][objetivo[1]]
+    ) {
+      objetivo = null;
+      for (let f = 0; f < 9 && !objetivo; f += 1) {
+        for (let c = 0; c < 9; c += 1) {
+          if (tablero[f][c] !== solucion[f][c]) {
+            objetivo = [f, c];
+            break;
+          }
+        }
+      }
+    }
+
+    if (!objetivo) return;
+    const [fila, col] = objetivo;
+    const valorCorrecto = solucion[fila][col];
+
+    const nuevoTablero = tablero.map((f) => [...f]);
+    nuevoTablero[fila][col] = valorCorrecto;
+    const nuevasPistas = pistasUsadas + 1;
+
+    setCeldaActiva([fila, col]);
+    actualizarSlotActual((slot) => ({
+      ...slot,
+      tablero: nuevoTablero,
+      pistasUsadas: nuevasPistas,
+      notas: limpiarNotasRelacionadas(slot.notas, fila, col, valorCorrecto),
+    }));
+    verificarVictoria(nuevoTablero, errores, nuevasPistas, tiempoSegundos);
+  };
+
+  useEffect(() => {
+    const manejarTecla = (e) => {
+      if (controlesBloqueados) return;
+
+      if (e.key >= "1" && e.key <= "9") {
+        e.preventDefault();
+        ingresarNumero(Number(e.key));
+        return;
+      }
+
+      if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") {
+        e.preventDefault();
+        borrarCeldaActiva();
+        return;
+      }
+
+      if (e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        setModoNotas((prev) => !prev);
+        return;
+      }
+
+      if (!celdaActiva) return;
+      const [f, c] = celdaActiva;
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setCeldaActiva([Math.max(0, f - 1), c]);
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setCeldaActiva([Math.min(8, f + 1), c]);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setCeldaActiva([f, Math.max(0, c - 1)]);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setCeldaActiva([f, Math.min(8, c + 1)]);
+      }
+    };
+
+    window.addEventListener("keydown", manejarTecla);
+    return () => window.removeEventListener("keydown", manejarTecla);
+  }, [
+    celdaActiva,
+    controlesBloqueados,
+    ingresarNumero,
+    borrarCeldaActiva,
+  ]);
+
+  const handleGuardarPuntaje = () => {
+    if (!user?.token || !victoriaData || guardandoRecord) return;
+
+    setGuardandoRecord(true);
+    fetch(`${apiUrl}/juegos/puntajes`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${user.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        juego_id: JUEGO_ID,
+        dificultad: victoriaData.dificultad,
+        puntaje: victoriaData.puntaje,
+        tiempo_segundos: victoriaData.tiempoSegundos,
+        errores: victoriaData.errores,
+        pistas_usadas: victoriaData.pistasUsadas,
+        detalles: { tablero: "9x9" },
+      }),
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error("No se pudo guardar el puntaje");
+        return res.json();
+      })
+      .then((data) => {
+        setPuntajesGuardados(data.puntajes || []);
+        setLimiteSlots(data.limite_slots || limiteSlots);
+        setVictoriaData((prev) => (prev ? { ...prev, guardado: true } : null));
+        showToast("Puntaje guardado en tu historial", "success");
+      })
+      .catch(() => {
+        showToast("Error al guardar tu puntaje", "error");
+      })
+      .finally(() => setGuardandoRecord(false));
+  };
+
+  const handleEliminarPuntaje = (puntajeId) => {
+    if (!user?.token) return;
+
+    fetch(`${apiUrl}/juegos/puntajes/${puntajeId}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${user.token}` },
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error("No se pudo eliminar");
+        setPuntajesGuardados((prev) => prev.filter((p) => p.id !== puntajeId));
+        showToast("Puntaje eliminado de tu historial", "info");
+      })
+      .catch(() => {
+        showToast("Error al eliminar el puntaje", "error");
+      });
+  };
+
+  const restantesPorNumero = useMemo(() => {
+    const conteo = { 1: 9, 2: 9, 3: 9, 4: 9, 5: 9, 6: 9, 7: 9, 8: 9, 9: 9 };
+    for (let f = 0; f < 9; f += 1) {
+      for (let c = 0; c < 9; c += 1) {
+        const val = tablero[f][c];
+        if (val >= 1 && val <= 9 && val === solucion[f][c]) {
+          conteo[val] = Math.max(0, conteo[val] - 1);
+        }
+      }
+    }
+    return conteo;
+  }, [tablero, solucion]);
+
+  const evaluacionModal = useMemo(() => {
+    if (!victoriaData) return null;
+    return evaluarMensajeGuardado({
+      nuevoPuntaje: victoriaData.puntaje,
+      nuevoTiempo: victoriaData.tiempoSegundos,
+      puntajesGuardados,
+      limiteSlots,
+    });
+  }, [victoriaData, puntajesGuardados, limiteSlots]);
+
+  const valorCeldaActiva =
+    celdaActiva && !pausado ? tablero[celdaActiva[0]][celdaActiva[1]] : 0;
+
+  return (
+    <div className="sudoku-page-container">
+      <div className="sudoku-top-nav">
+        <Link to="/juegos" className="sudoku-volver-link">
+          <ArrowLeft size={16} />
+          <span>Volver a Juegos</span>
+        </Link>
+
+        <GuiaSudoku />
+      </div>
+
+      <div className="sudoku-layout-grid">
+        {/* PANEL IZQUIERDO: TABLERO INTERACTIVO */}
+        <section className="sudoku-panel-juego" aria-label="Tablero de Sudoku">
+          <div className="sudoku-header-fila">
+            <div className="sudoku-titulo-grupo">
+              <span className="sudoku-icono-caja">
+                <Grid3X3 size={24} />
+              </span>
+              <div>
+                <h1 className="sudoku-titulo">Sudoku Matemático</h1>
+                <p className="sudoku-subtitulo">
+                  Completa el tablero 9×9 sin repetir dígitos
+                </p>
+              </div>
+            </div>
+
+            <div className="sudoku-dificultades" role="group" aria-label="Dificultad">
+              {Object.values(DIFICULTADES_SUDOKU).map((dif) => (
+                <button
+                  key={dif.clave}
+                  type="button"
+                  className={`sudoku-dif-btn ${
+                    dificultad === dif.clave ? "activo" : ""
+                  }`}
+                  onClick={() => handleCambiarDificultad(dif.clave)}
+                >
+                  {dif.nombre}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="sudoku-stats-barra">
+            <span
+              className={`sudoku-stat-item ${
+                errores >= MAX_ERRORES - 1 ? "peligro" : ""
+              }`}
+            >
+              <AlertCircle size={15} />
+              <span>
+                Errores: <strong>{errores}/{MAX_ERRORES}</strong>
+              </span>
+            </span>
+
+            <span className="sudoku-stat-item">
+              <Lightbulb size={15} />
+              <span>
+                Pistas: <strong>{MAX_PISTAS - pistasUsadas}</strong>
+              </span>
+            </span>
+
+            <span className="sudoku-stat-item">
+              <Clock size={15} />
+              <strong>{formatearTiempo(tiempoSegundos)}</strong>
+            </span>
+
+            <button
+              type="button"
+              className="sudoku-btn-pausa"
+              onClick={() => setPausado((prev) => !prev)}
+              disabled={juegoTerminado || Boolean(victoriaData)}
+            >
+              {pausado ? <Play size={14} /> : <Pause size={14} />}
+              <span>{pausado ? "Reanudar" : "Pausar"}</span>
+            </button>
+          </div>
+
+          <div className="sudoku-tablero-wrapper">
+            <div className="sudoku-grid" role="grid" aria-label="Cuadrícula Sudoku">
+              {tablero.map((filaValores, fIdx) =>
+                filaValores.map((valor, cIdx) => {
+                  const esFija = inicial[fIdx][cIdx] !== 0;
+                  const esError = valor !== 0 && valor !== solucion[fIdx][cIdx];
+                  const esSeleccionada =
+                    celdaActiva &&
+                    celdaActiva[0] === fIdx &&
+                    celdaActiva[1] === cIdx;
+
+                  const esRelacionada =
+                    celdaActiva &&
+                    !esSeleccionada &&
+                    (celdaActiva[0] === fIdx ||
+                      celdaActiva[1] === cIdx ||
+                      (Math.floor(celdaActiva[0] / 3) ===
+                        Math.floor(fIdx / 3) &&
+                        Math.floor(celdaActiva[1] / 3) ===
+                          Math.floor(cIdx / 3)));
+
+                  const esMismoNumero =
+                    valor !== 0 &&
+                    valorCeldaActiva !== 0 &&
+                    valor === valorCeldaActiva &&
+                    !esSeleccionada;
+
+                  const clases = [
+                    "sudoku-celda",
+                    esFija ? "fija" : "usuario",
+                    esError ? "error" : "",
+                    esSeleccionada ? "seleccionada" : "",
+                    esRelacionada ? "relacionada" : "",
+                    esMismoNumero ? "mismo-numero" : "",
+                    cIdx === 2 || cIdx === 5 ? "borde-derecho-fuerte" : "",
+                    fIdx === 2 || fIdx === 5 ? "borde-inferior-fuerte" : "",
+                    cIdx === 8 ? "sin-borde-derecho" : "",
+                    fIdx === 8 ? "sin-borde-inferior" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ");
+
+                  const listaNotas = notas[fIdx]?.[cIdx] || [];
+
+                  return (
+                    <button
+                      key={`celda-${fIdx}-${cIdx}`}
+                      type="button"
+                      className={clases}
+                      onClick={() => setCeldaActiva([fIdx, cIdx])}
+                      aria-label={`Fila ${fIdx + 1}, Columna ${cIdx + 1}`}
+                    >
+                      {!pausado && valor !== 0 && valor}
+                      {!pausado && valor === 0 && listaNotas.length > 0 && (
+                        <span className="sudoku-notas-grid">
+                          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+                            <span key={n} className="sudoku-nota-num">
+                              {listaNotas.includes(n) ? n : ""}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            {pausado && !juegoTerminado && !victoriaData && (
+              <div className="sudoku-overlay-estado">
+                <h3>Juego en pausa</h3>
+                <p>El tiempo está detenido y el tablero oculto.</p>
+                <button
+                  type="button"
+                  className="sudoku-btn-overlay"
+                  onClick={() => setPausado(false)}
+                >
+                  Continuar partida
+                </button>
+              </div>
+            )}
+
+            {juegoTerminado && (
+              <div className="sudoku-overlay-estado">
+                <h3>Has alcanzado {MAX_ERRORES} errores</h3>
+                <p>
+                  No te preocupes, cada intento mejora tu deducción lógica.
+                </p>
+                <button
+                  type="button"
+                  className="sudoku-btn-overlay"
+                  onClick={() => reiniciarTableroEnDificultad(dificultad)}
+                >
+                  Intentar nuevo tablero
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div
+            className={`sudoku-controles-inferiores ${
+              controlesBloqueados ? "deshabilitado" : ""
+            }`}
+          >
+            <div className="sudoku-herramientas-fila">
+              <button
+                type="button"
+                className={`sudoku-tool-btn ${modoNotas ? "activo" : ""}`}
+                onClick={() => setModoNotas((prev) => !prev)}
+                disabled={controlesBloqueados}
+              >
+                <Pencil size={15} />
+                <span>Notas: {modoNotas ? "Sí" : "No"}</span>
+              </button>
+
+              <button
+                type="button"
+                className="sudoku-tool-btn"
+                onClick={borrarCeldaActiva}
+                disabled={controlesBloqueados || !celdaActiva}
+              >
+                <Eraser size={15} />
+                <span>Borrar</span>
+              </button>
+
+              <button
+                type="button"
+                className="sudoku-tool-btn"
+                onClick={usarPista}
+                disabled={controlesBloqueados || pistasUsadas >= MAX_PISTAS}
+              >
+                <Lightbulb size={15} />
+                <span>Usar pista</span>
+              </button>
+
+              <button
+                type="button"
+                className="sudoku-tool-btn"
+                onClick={handleSolicitarNuevoTablero}
+                disabled={controlesBloqueados}
+              >
+                <RotateCcw size={15} />
+                <span>Nuevo</span>
+              </button>
+            </div>
+
+            <div className="sudoku-teclado-numeros">
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
+                <button
+                  key={num}
+                  type="button"
+                  className="sudoku-num-btn"
+                  onClick={() => ingresarNumero(num)}
+                  disabled={
+                    controlesBloqueados || restantesPorNumero[num] === 0
+                  }
+                >
+                  <span className="sudoku-num-principal">{num}</span>
+                  <span className="sudoku-num-restante">
+                    {restantesPorNumero[num]}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* PANEL DERECHO: HISTORIAL DE MEJORES PUNTAJES */}
+        <aside className="sudoku-panel-records" aria-label="Mis récords en Sudoku">
+          <div className="sudoku-records-header">
+            <h2 className="sudoku-records-titulo">
+              <Trophy size={19} color="#facc15" />
+              <span>Mis Mejores Puntajes</span>
+            </h2>
+            {user?.token && (
+              <span className="sudoku-slots-badge">
+                {puntajesGuardados.length}/{limiteSlots} guardados
+              </span>
+            )}
+          </div>
+
+          {!user?.token ? (
+            <div className="sudoku-records-vacio">
+              Inicia sesión o regístrate gratis para guardar tus mejores puntajes
+              con fecha y hora en tu historial personal.
+            </div>
+          ) : cargandoRecords ? (
+            <div className="sudoku-records-vacio">Cargando historial...</div>
+          ) : puntajesGuardados.length === 0 ? (
+            <div className="sudoku-records-vacio">
+              Aún no tienes puntajes guardados en Sudoku. Completa tu primer
+              tablero para registrar tu marca.
+            </div>
+          ) : (
+            <div className="sudoku-records-lista">
+              {puntajesGuardados.map((item, idx) => (
+                <div
+                  key={item.id}
+                  className={`sudoku-record-item ${idx === 0 ? "top-uno" : ""}`}
+                >
+                  <div className="sudoku-record-izq">
+                    <span className="sudoku-record-pos">#{idx + 1}</span>
+                    <div className="sudoku-record-datos">
+                      <div className="sudoku-record-puntos-fila">
+                        <span className="sudoku-record-puntos">
+                          {item.puntaje} pts
+                        </span>
+                        <span className="sudoku-record-dif">
+                          {item.dificultad}
+                        </span>
+                      </div>
+                      <span className="sudoku-record-meta">
+                        ⏱ {formatearTiempo(item.tiempo_segundos)} ·{" "}
+                        {formatearFechaRegistro(item.creado_en)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="sudoku-record-eliminar"
+                    onClick={() => handleEliminarPuntaje(item.id)}
+                    title="Eliminar este puntaje"
+                    aria-label="Eliminar puntaje"
+                  >
+                    <Trash2 size={15} />
+                  </button>
                 </div>
-                <a 
-                    href={pdfUrl} 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                >
-                    Abrir en Nueva Pestaña
-                </a>
-                <a 
-                    href={pdfUrl} 
-                    download={pdfFileName}
-                >
-                    Descargar PDF
-                </a>
+              ))}
+            </div>
+          )}
+        </aside>
+      </div>
 
+      {/* MODAL DE VICTORIA */}
+      {victoriaData && evaluacionModal && (
+        <div className="sudoku-modal-backdrop" role="dialog" aria-modal="true">
+          <div className="sudoku-modal-card">
+            <div className="sudoku-modal-icono">
+              <Trophy size={28} />
             </div>
-            <div className="area-puntaje">
-                <h1>Puntaje</h1>
+
+            <h2 className="sudoku-modal-titulo">{evaluacionModal.titulo}</h2>
+
+            <div className="sudoku-modal-resumen">
+              <div className="sudoku-resumen-dato">
+                <span>Puntaje</span>
+                <strong>{victoriaData.puntaje} pts</strong>
+              </div>
+              <div className="sudoku-resumen-dato">
+                <span>Tiempo</span>
+                <strong>{formatearTiempo(victoriaData.tiempoSegundos)}</strong>
+              </div>
+              <div className="sudoku-resumen-dato">
+                <span>Dificultad</span>
+                <strong>
+                  {DIFICULTADES_SUDOKU[victoriaData.dificultad]?.nombre ||
+                    victoriaData.dificultad}
+                </strong>
+              </div>
             </div>
+
+            {user?.token ? (
+              <>
+                {!victoriaData.guardado ? (
+                  <>
+                    <p className="sudoku-modal-mensaje">
+                      {evaluacionModal.mensajePrincipal}
+                    </p>
+                    <small className="sudoku-modal-nota-pequena">
+                      {evaluacionModal.notaPequena}
+                    </small>
+
+                    <div className="sudoku-modal-acciones">
+                      <button
+                        type="button"
+                        className="sudoku-btn-guardar-record"
+                        onClick={handleGuardarPuntaje}
+                        disabled={guardandoRecord}
+                      >
+                        {guardandoRecord ? "Guardando..." : "Guardar puntaje"}
+                      </button>
+                      <button
+                        type="button"
+                        className="sudoku-btn-descartar"
+                        onClick={() =>
+                          reiniciarTableroEnDificultad(dificultad)
+                        }
+                      >
+                        No guardar y jugar otro
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="sudoku-modal-mensaje">
+                      Tu puntaje quedó registrado con la fecha y hora actual en tu
+                      historial.
+                    </p>
+                    <div className="sudoku-modal-acciones">
+                      <button
+                        type="button"
+                        className="sudoku-btn-guardar-record"
+                        onClick={() =>
+                          reiniciarTableroEnDificultad(dificultad)
+                        }
+                      >
+                        Jugar otra partida
+                      </button>
+                    </div>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="sudoku-modal-mensaje">
+                  Inicia sesión o regístrate para guardar hasta 3 récords
+                  personales con fecha y hora.
+                </p>
+                <div className="sudoku-modal-acciones">
+                  <Link
+                    to="/login?redirect=%2Fjuegos%2Fsudoku"
+                    className="sudoku-btn-guardar-record"
+                  >
+                    Iniciar sesión
+                  </Link>
+                  <button
+                    type="button"
+                    className="sudoku-btn-descartar"
+                    onClick={() => reiniciarTableroEnDificultad(dificultad)}
+                  >
+                    Jugar de nuevo
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
-    )
+      )}
+    </div>
+  );
 }

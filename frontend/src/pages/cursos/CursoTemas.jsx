@@ -1,11 +1,12 @@
 import { useParams, Link } from "react-router-dom";
 import { useState, useEffect, useContext, useRef } from "react";
-import { FileDown, Loader2 } from "lucide-react";
+import { FileDown, Loader2, Clock, Check, ArrowLeft } from "lucide-react";
 import "./CursoTemas.css";
 import "./Cursos.css";
 import { UserContext } from "../../context/UserContext";
 import { useToast } from "../../context/useToast";
 import { RenderizadorBloques } from "../../components/modulos/RenderizadorBloques";
+import { IconoCurso } from "../../components/common/IconoCurso";
 import { descargarElementoComoPdf } from "../../utils/exportarPdf";
 
 export default function CursoTemas() {
@@ -135,7 +136,8 @@ export default function CursoTemas() {
         <h2>Curso no encontrado</h2>
         <p>El curso especificado en la URL no existe en el sistema.</p>
         <Link to="/cursos" className="btn-volver-catalogo">
-          ← Volver al Catálogo
+          <ArrowLeft size={15} />
+          <span>Volver a los Cursos</span>
         </Link>
       </div>
     );
@@ -150,13 +152,16 @@ export default function CursoTemas() {
     <div className="curso-temas-container">
       <div className="breadcrumb">
         <Link to="/cursos" className="breadcrumb-link">
-          ← Volver al Catálogo de Cursos
+          <ArrowLeft size={15} />
+          <span>Volver a los Cursos</span>
         </Link>
       </div>
 
       <header className="curso-header-banner">
         <div className="curso-header-main">
-          <span className="curso-header-icono">{curso.icono_url}</span>
+          <span className="curso-header-icono">
+            <IconoCurso valor={curso.icono_url} size={36} />
+          </span>
           <div className="curso-header-info">
             <h1 className="curso-header-titulo">{curso.nombre}</h1>
             <p className="curso-header-descripcion">{curso.descripcion}</p>
@@ -182,7 +187,7 @@ export default function CursoTemas() {
 
         <div className="curso-header-acciones">
           <div className="curso-header-badge">
-            {totalTemas} {totalTemas === 1 ? "Tema" : "Temas"} en total
+            {totalTemas} {totalTemas === 1 ? "tema" : "temas"}
           </div>
 
           {totalTemas > 0 && (
@@ -221,7 +226,11 @@ export default function CursoTemas() {
                 className={`tema-item-card ${estaCompletado ? "completado" : ""}`}
               >
                 <div className={`tema-numero ${estaCompletado ? "completado" : ""}`}>
-                  {estaCompletado ? "✓" : String(index + 1).padStart(2, "0")}
+                  {estaCompletado ? (
+                    <Check size={18} strokeWidth={2.6} />
+                  ) : (
+                    String(index + 1).padStart(2, "0")
+                  )}
                 </div>
 
                 <div className="tema-info-content">
@@ -233,7 +242,8 @@ export default function CursoTemas() {
                   </div>
                   <p className="tema-item-descripcion">{tema.descripcion}</p>
                   <span className="tema-duracion-tag">
-                    ⏱️ {tema.duracion_estimada}
+                    <Clock size={13} aria-hidden="true" />
+                    <span>{tema.duracion_estimada}</span>
                   </span>
                 </div>
 
@@ -251,7 +261,6 @@ export default function CursoTemas() {
         </div>
       </section>
 
-      {/* Hoja blanca académica fuera de pantalla para descarga directa del curso */}
       {temasConBloques.length > 0 && (
         <div className="pdf-offscreen-host" aria-hidden="true">
           <div ref={pdfCursoRef} className="pdf-guia-hoja">

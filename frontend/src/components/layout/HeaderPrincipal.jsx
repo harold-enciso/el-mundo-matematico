@@ -9,16 +9,26 @@ import DropdownPerfil from "../dropdown/DropdownPerfil";
 import { UserContext } from "../../context/UserContext";
 import { SidebarContext } from "../../context/SidebarContext";
 
+function esRutaSeccionActiva(pathname, rutaBase) {
+  if (rutaBase === "/dashboard") {
+    return (
+      pathname.startsWith("/dashboard") ||
+      pathname.startsWith("/admin/dashboard")
+    );
+  }
+  return pathname === rutaBase || pathname.startsWith(`${rutaBase}/`);
+}
+
 export default function HeaderPrincipal() {
   const { user, cargando } = useContext(UserContext);
-  const { esTabletOMovil, sidebarAbierto, toggleSidebar } = useContext(SidebarContext);
+  const { esTabletOMovil, sidebarAbierto, toggleSidebar } =
+    useContext(SidebarContext);
   const location = useLocation();
 
   if (cargando) return null;
 
-  const esRutaDashboard =
-    location.pathname.startsWith("/dashboard") ||
-    location.pathname.startsWith("/admin/dashboard");
+  const esRutaDashboard = esRutaSeccionActiva(location.pathname, "/dashboard");
+  const esRutaCursos = esRutaSeccionActiva(location.pathname, "/cursos");
 
   const navLinks = [
     { to: "/juegos", label: "Juegos" },
@@ -39,7 +49,9 @@ export default function HeaderPrincipal() {
             type="button"
             className="btn-hamburguesa-dashboard"
             onClick={toggleSidebar}
-            aria-label={sidebarAbierto ? "Cerrar menú del panel" : "Abrir menú del panel"}
+            aria-label={
+              sidebarAbierto ? "Cerrar menú del panel" : "Abrir menú del panel"
+            }
             aria-expanded={sidebarAbierto}
           >
             {sidebarAbierto ? <X size={24} /> : <Menu size={24} />}
@@ -47,25 +59,43 @@ export default function HeaderPrincipal() {
         )}
 
         <Link to="/" className="header-logo-link">
-          <img src={logo} className="header-logo-img" alt="El Mundo Matemático" />
+          <img
+            src={logo}
+            className="header-logo-img"
+            alt="El Mundo Matemático"
+          />
           <span className="header-logo-texto">
             El Mundo <strong>Matemático</strong>
           </span>
         </Link>
       </div>
 
-      <nav className="header-bloque header-centro">
-        <DropdownCursos />
-        {navLinks.map((link) => (
-          <Link key={link.to} to={link.to} className="nav-link">
-            {link.label}
-          </Link>
-        ))}
+      <nav className="header-bloque header-centro" aria-label="Navegación principal">
+        <div className={`nav-item-cursos ${esRutaCursos ? "activo" : ""}`}>
+          <DropdownCursos />
+        </div>
+
+        {navLinks.map((link) => {
+          const activo = esRutaSeccionActiva(location.pathname, link.to);
+          return (
+            <Link
+              key={link.to}
+              to={link.to}
+              className={`nav-link ${activo ? "activo" : ""}`}
+              aria-current={activo ? "page" : undefined}
+            >
+              {link.label}
+            </Link>
+          );
+        })}
       </nav>
 
       <div className="header-bloque header-derecho">
-        {/* Escritorio (o dentro del dashboard en móvil): mantiene saludo + perfil o botones auth */}
-        <div className={`acciones-escritorio ${esRutaDashboard ? "en-dashboard" : ""}`}>
+        <div
+          className={`acciones-escritorio ${
+            esRutaDashboard ? "en-dashboard" : ""
+          }`}
+        >
           {user ? (
             <>
               <span className="user-saludo">
@@ -85,7 +115,6 @@ export default function HeaderPrincipal() {
           )}
         </div>
 
-        {/* Fuera del dashboard en tablet/móvil: hamburguesa unificada a la derecha */}
         {!esRutaDashboard && esTabletOMovil && (
           <DropdownMenu navLinks={mobileLinks} />
         )}

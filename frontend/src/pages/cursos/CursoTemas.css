@@ -9,6 +9,9 @@
 }
 
 .breadcrumb-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: #a855f7;
   text-decoration: none;
   font-size: 0.9rem;
@@ -38,7 +41,14 @@
 }
 
 .curso-header-icono {
-  font-size: 2.8rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #c084fc;
+  background: rgba(168, 85, 247, 0.12);
+  border: 1px solid rgba(168, 85, 247, 0.28);
+  padding: 12px;
+  border-radius: 12px;
   line-height: 1;
 }
 
@@ -140,6 +150,9 @@
 }
 
 .tema-numero {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 1.2rem;
   font-weight: 700;
   color: #a855f7;
@@ -165,6 +178,9 @@
 }
 
 .tema-duracion-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 0.78rem;
   color: #cbd5e1;
 }
@@ -191,7 +207,9 @@
 }
 
 .btn-volver-catalogo {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin-top: 16px;
   color: #a855f7;
   text-decoration: none;
@@ -286,10 +304,6 @@
   .curso-header-main {
     flex-direction: column;
     gap: 12px;
-  }
-
-  .curso-header-icono {
-    font-size: 2.2rem;
   }
 
   .curso-header-titulo {
