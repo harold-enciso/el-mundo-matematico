@@ -127,7 +127,10 @@
 }
 
 .ver-todos-btn {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   text-align: center;
   padding: 10px 14px;
   margin: 8px 4px;
@@ -166,6 +169,12 @@
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
+}
+
+.curso-btn-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
 }
 
 .curso-btn:hover,
@@ -369,7 +378,7 @@
 }
 
 /* =========================================
-   DRAWER DERECHO UNIFICADO (ESTILO CLOUDFLARE)
+   DRAWER DERECHO UNIFICADO
    ========================================= */
 .dropdown-button.menu {
   display: none;

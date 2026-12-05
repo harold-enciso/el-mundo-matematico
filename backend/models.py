@@ -239,3 +239,27 @@ class KanbanTarjeta(Base):
         onupdate=func.now(),
         nullable=False,
     )
+
+
+class PuntajeJuego(Base):
+    __tablename__ = "puntajes_juegos"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey(FK_USERS_ID, ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    juego_id: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    dificultad: Mapped[str] = mapped_column(String(20), nullable=False, default="normal")
+    puntaje: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    tiempo_segundos: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    errores: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    pistas_usadas: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    detalles: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict
+    )
+    creado_en: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

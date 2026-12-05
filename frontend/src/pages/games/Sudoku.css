@@ -1,0 +1,976 @@
+.sudoku-page-container {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 20px 48px 20px;
+}
+
+.sudoku-top-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.sudoku-volver-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #a855f7;
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: color 0.2s ease;
+}
+
+.sudoku-volver-link:hover {
+  color: #c084fc;
+  text-decoration: underline;
+}
+
+.sudoku-layout-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+/* =========================================
+   TARJETA PRINCIPAL DEL TABLERO
+   ========================================= */
+.sudoku-panel-juego {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 24px;
+}
+
+.sudoku-header-fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.sudoku-titulo-grupo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sudoku-icono-caja {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(168, 85, 247, 0.16);
+  border: 1px solid rgba(168, 85, 247, 0.3);
+  color: #c084fc;
+}
+
+.sudoku-titulo {
+  margin: 0;
+  font-size: 1.55rem;
+  color: #ffffff;
+}
+
+.sudoku-subtitulo {
+  margin: 2px 0 0 0;
+  font-size: 0.84rem;
+  color: #94a3b8;
+}
+
+/* Selector de dificultad */
+.sudoku-dificultades {
+  display: inline-flex;
+  gap: 6px;
+  background: rgba(15, 10, 31, 0.7);
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.sudoku-dif-btn {
+  padding: 6px 12px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.sudoku-dif-btn:hover {
+  color: #ffffff;
+}
+
+.sudoku-dif-btn.activo {
+  background: #a855f7;
+  color: #ffffff;
+}
+
+/* Barra de estado (Errores, Pistas, Tiempo) */
+.sudoku-stats-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  border-radius: 10px;
+  background: rgba(15, 10, 31, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  flex-wrap: wrap;
+}
+
+.sudoku-stat-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.sudoku-stat-item strong {
+  color: #ffffff;
+}
+
+.sudoku-stat-item.peligro strong {
+  color: #f87171;
+}
+
+.sudoku-btn-pausa {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sudoku-btn-pausa:hover:not(:disabled) {
+  background: rgba(168, 85, 247, 0.25);
+}
+
+.sudoku-btn-pausa:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   CUADRÍCULA 9x9
+   ========================================= */
+.sudoku-tablero-wrapper {
+  position: relative;
+  width: 100%;
+  max-width: 468px;
+  margin: 0 auto 18px auto;
+  aspect-ratio: 1 / 1;
+}
+
+.sudoku-grid {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  grid-template-rows: repeat(9, 1fr);
+  width: 100%;
+  height: 100%;
+  border: 2.5px solid #a855f7;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #120924;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+.sudoku-celda {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: #f8fafc;
+  font-size: clamp(1.05rem, 2.5vw, 1.45rem);
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  user-select: none;
+  transition: background-color 0.12s ease;
+}
+
+.sudoku-celda.borde-derecho-fuerte {
+  border-right: 2px solid rgba(192, 132, 252, 0.65);
+}
+
+.sudoku-celda.borde-inferior-fuerte {
+  border-bottom: 2px solid rgba(192, 132, 252, 0.65);
+}
+
+.sudoku-celda.sin-borde-derecho {
+  border-right: none;
+}
+
+.sudoku-celda.sin-borde-inferior {
+  border-bottom: none;
+}
+
+.sudoku-celda.fija {
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.sudoku-celda.usuario {
+  color: #4ade80;
+}
+
+.sudoku-celda.relacionada {
+  background: rgba(168, 85, 247, 0.12);
+}
+
+.sudoku-celda.mismo-numero {
+  background: rgba(168, 85, 247, 0.28);
+}
+
+.sudoku-celda.seleccionada {
+  background: rgba(168, 85, 247, 0.45);
+  box-shadow: inset 0 0 0 2px #d8b4fe;
+}
+
+.sudoku-celda.error {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.24);
+}
+
+/* Mini-grilla de notas 3x3 dentro de una celda */
+.sudoku-notas-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  box-sizing: border-box;
+}
+
+.sudoku-nota-num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(0.52rem, 1.1vw, 0.68rem);
+  font-weight: 600;
+  color: #c084fc;
+  line-height: 1;
+}
+
+/* Overlay de Pausa / Game Over */
+.sudoku-overlay-estado {
+  position: absolute;
+  inset: 0;
+  background: rgba(13, 7, 28, 0.94);
+  backdrop-filter: blur(6px);
+  border-radius: 10px;
+  border: 2px solid rgba(168, 85, 247, 0.5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+  gap: 14px;
+  z-index: 5;
+}
+
+.sudoku-overlay-estado h3 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 1.3rem;
+}
+
+.sudoku-overlay-estado p {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 0.9rem;
+  max-width: 290px;
+  line-height: 1.45;
+}
+
+.sudoku-btn-overlay {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  padding: 10px 20px;
+  border-radius: 10px;
+  border: none;
+  background: #22c55e;
+  color: #052e16;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.sudoku-btn-overlay:hover {
+  background: #16a34a;
+  transform: translateY(-1px);
+}
+
+/* =========================================
+   CONTROLES INFERIORES Y TECLADO NUMÉRICO
+   ========================================= */
+.sudoku-controles-inferiores {
+  transition: opacity 0.2s ease;
+}
+
+.sudoku-controles-inferiores.deshabilitado {
+  opacity: 0.4;
+  pointer-events: none;
+  user-select: none;
+}
+
+.sudoku-herramientas-fila {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.sudoku-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.sudoku-tool-btn:hover:not(:disabled) {
+  border-color: #a855f7;
+  background: rgba(168, 85, 247, 0.18);
+  color: #ffffff;
+}
+
+.sudoku-tool-btn.activo {
+  background: #a855f7;
+  border-color: #a855f7;
+  color: #ffffff;
+}
+
+.sudoku-tool-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sudoku-teclado-numeros {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 6px;
+  max-width: 468px;
+  margin: 0 auto;
+}
+
+.sudoku-num-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 0;
+  border-radius: 9px;
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  background: rgba(168, 85, 247, 0.12);
+  color: #ffffff;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.18s ease;
+}
+
+.sudoku-num-btn:hover:not(:disabled) {
+  background: #a855f7;
+  transform: translateY(-2px);
+}
+
+.sudoku-num-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.sudoku-num-principal {
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.sudoku-num-restante {
+  font-size: 0.68rem;
+  color: #d8b4fe;
+  margin-top: 2px;
+}
+
+/* =========================================
+   PANEL LATERAL DE RÉCORDS Y PUNTAJES
+   ========================================= */
+.sudoku-panel-records {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sudoku-records-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 12px;
+}
+
+.sudoku-records-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.12rem;
+  color: #ffffff;
+}
+
+.sudoku-slots-badge {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #d8b4fe;
+  background: rgba(168, 85, 247, 0.18);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.sudoku-records-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sudoku-record-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: rgba(15, 10, 31, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sudoku-record-item.top-uno {
+  border-color: rgba(250, 204, 21, 0.45);
+  background: rgba(250, 204, 21, 0.06);
+}
+
+.sudoku-record-izq {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sudoku-record-pos {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 800;
+  background: rgba(168, 85, 247, 0.2);
+  color: #e9d5ff;
+  flex-shrink: 0;
+}
+
+.sudoku-record-item.top-uno .sudoku-record-pos {
+  background: rgba(250, 204, 21, 0.2);
+  color: #facc15;
+}
+
+.sudoku-record-datos {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sudoku-record-puntos-fila {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.sudoku-record-puntos {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #4ade80;
+}
+
+.sudoku-record-dif {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+}
+
+.sudoku-record-meta {
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.sudoku-record-eliminar {
+  background: transparent;
+  border: none;
+  color: #64748b;
+  padding: 5px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.sudoku-record-eliminar:hover {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.sudoku-records-vacio {
+  text-align: center;
+  padding: 22px 14px;
+  border-radius: 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  color: #94a3b8;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+/* =========================================
+   MODAL DE VICTORIA Y CONFIRMACIÓN DE GUARDADO
+   ========================================= */
+.sudoku-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 4, 20, 0.78);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 1200;
+}
+
+.sudoku-modal-card {
+  width: 100%;
+  max-width: 440px;
+  background: #170b30;
+  border: 1px solid rgba(168, 85, 247, 0.45);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+  text-align: center;
+}
+
+.sudoku-modal-icono {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 12px auto;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(168, 85, 247, 0.18);
+  color: #facc15;
+}
+
+.sudoku-modal-titulo {
+  margin: 0 0 12px 0;
+  font-size: 1.35rem;
+  color: #ffffff;
+}
+
+.sudoku-modal-resumen {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 14px;
+}
+
+.sudoku-resumen-dato span {
+  display: block;
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.sudoku-resumen-dato strong {
+  font-size: 1rem;
+  color: #4ade80;
+}
+
+.sudoku-modal-mensaje {
+  margin: 0 0 10px 0;
+  font-size: 0.92rem;
+  color: #e2e8f0;
+  line-height: 1.45;
+}
+
+.sudoku-modal-nota-pequena {
+  display: block;
+  margin: 0 0 18px 0;
+  font-size: 0.76rem;
+  color: #94a3b8;
+  line-height: 1.4;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+
+.sudoku-modal-acciones {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.sudoku-btn-guardar-record {
+  flex: 1;
+  min-width: 150px;
+  padding: 10px 16px;
+  border-radius: 9px;
+  border: none;
+  background: #22c55e;
+  color: #052e16;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.sudoku-btn-guardar-record:hover:not(:disabled) {
+  background: #16a34a;
+}
+
+.sudoku-btn-guardar-record:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.sudoku-btn-descartar {
+  flex: 1;
+  min-width: 130px;
+  padding: 10px 16px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sudoku-btn-descartar:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* =========================================
+   GUÍA DE JUEGO E INTERFAZ (MÓVIL, TABLET Y PC)
+   ========================================= */
+.sudoku-guia-top-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(168, 85, 247, 0.4);
+  background: rgba(168, 85, 247, 0.16);
+  color: #f3e8ff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.sudoku-guia-top-btn:hover {
+  background: rgba(168, 85, 247, 0.28);
+  border-color: #a855f7;
+  color: #ffffff;
+}
+
+.sudoku-guia-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1250;
+  background: rgba(8, 4, 20, 0.8);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.sudoku-guia-panel {
+  width: 100%;
+  max-width: 560px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  background: #170b30;
+  border: 1px solid rgba(168, 85, 247, 0.45);
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+}
+
+.sudoku-guia-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.sudoku-guia-titulo-grupo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sudoku-guia-icono-header {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(168, 85, 247, 0.18);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  color: #c084fc;
+  flex-shrink: 0;
+}
+
+.sudoku-guia-titulo {
+  margin: 0;
+  font-size: 1.1rem;
+  color: #ffffff;
+}
+
+.sudoku-guia-subtitulo {
+  margin: 2px 0 0 0;
+  font-size: 0.78rem;
+  color: #94a3b8;
+}
+
+.sudoku-guia-cerrar {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sudoku-guia-cerrar:hover {
+  background: rgba(168, 85, 247, 0.25);
+  color: #ffffff;
+}
+
+.sudoku-guia-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  padding: 10px 18px;
+  background: rgba(12, 6, 26, 0.55);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.sudoku-guia-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: #cbd5e1;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.sudoku-guia-tab:hover {
+  border-color: rgba(168, 85, 247, 0.45);
+  color: #ffffff;
+}
+
+.sudoku-guia-tab.activa {
+  background: #a855f7;
+  border-color: #a855f7;
+  color: #ffffff;
+}
+
+.sudoku-guia-cuerpo {
+  padding: 14px 18px;
+  overflow-y: auto;
+  flex: 1;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(168, 85, 247, 0.45) rgba(12, 6, 26, 0.6);
+}
+
+.sudoku-guia-cuerpo::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sudoku-guia-cuerpo::-webkit-scrollbar-track {
+  background: rgba(12, 6, 26, 0.6);
+  border-radius: 999px;
+}
+
+.sudoku-guia-cuerpo::-webkit-scrollbar-thumb {
+  background: rgba(168, 85, 247, 0.45);
+  border-radius: 999px;
+}
+
+.sudoku-guia-cuerpo::-webkit-scrollbar-thumb:hover {
+  background: rgba(168, 85, 247, 0.7);
+}
+
+.sudoku-guia-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.sudoku-guia-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  text-align: left;
+}
+
+.sudoku-guia-item-icono {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(168, 85, 247, 0.16);
+  color: #c084fc;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.sudoku-guia-item-icono.regla {
+  background: rgba(34, 197, 94, 0.14);
+  color: #4ade80;
+}
+
+.sudoku-guia-item-texto h3 {
+  margin: 0 0 2px 0;
+  font-size: 0.9rem;
+  color: #f8fafc;
+}
+
+.sudoku-guia-item-texto p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #cbd5e1;
+  line-height: 1.42;
+}
+
+.sudoku-guia-footer {
+  padding: 12px 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(12, 6, 26, 0.45);
+  flex-shrink: 0;
+}
+
+@media (max-width: 920px) {
+  .sudoku-layout-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .sudoku-guia-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .sudoku-guia-panel {
+    max-width: 100%;
+    max-height: 88vh;
+    border-radius: 20px 20px 0 0;
+    border-bottom: none;
+  }
+
+  .sudoku-guia-tabs {
+    padding: 9px 14px;
+  }
+
+  .sudoku-guia-tab {
+    font-size: 0.78rem;
+    padding: 8px 6px;
+  }
+
+  .sudoku-guia-cuerpo {
+    padding: 12px 14px;
+  }
+
+  .sudoku-guia-footer .sudoku-btn-overlay {
+    width: 100%;
+  }
+}

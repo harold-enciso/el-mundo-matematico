@@ -180,12 +180,22 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   flex-wrap: wrap;
 }
 
 .curso-icono {
-  font-size: 2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(168, 85, 247, 0.15);
+  border: 1px solid rgba(168, 85, 247, 0.28);
+  color: #c084fc;
+  font-size: 1.5rem;
+  line-height: 1;
+  flex-shrink: 0;
 }
 
 .curso-nombre {
@@ -213,7 +223,7 @@
   color: #cbd5e1;
   line-height: 1.5;
   margin: 0 0 16px 0;
-  text-align: justify;
+  text-align: left;
 }
 
 /* Temas coincidentes en búsqueda */
@@ -284,13 +294,19 @@
 }
 
 .curso-cant-temas {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 0.85rem;
   color: #a855f7;
   font-weight: 600;
 }
 
 .curso-btn-explorar {
-  background: #a855f7;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #4702b6;
   color: #ffffff;
   padding: 8px 16px;
   border-radius: 6px;
@@ -303,7 +319,7 @@
 }
 
 .curso-btn-explorar:hover {
-  background: #9333ea;
+  background: #4702b6;
 }
 
 /* Estado vacío */

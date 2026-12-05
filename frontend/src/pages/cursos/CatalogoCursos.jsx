@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useState, useEffect, useContext, useMemo } from "react";
 import { Search, X, CheckCircle2, Clock, BookOpen } from "lucide-react";
 import { UserContext } from "../../context/UserContext";
+import { IconoCurso } from "../../components/common/IconoCurso";
 import "./CatalogoCursos.css";
 import "./Cursos.css";
 
@@ -12,7 +13,7 @@ export default function CatalogoCursos() {
   const [cargando, setCargando] = useState(true);
 
   const [busqueda, setBusqueda] = useState("");
-  const [filtroEstado, setFiltroEstado] = useState("todos"); // "todos" | "pendientes" | "completados"
+  const [filtroEstado, setFiltroEstado] = useState("todos");
 
   useEffect(() => {
     const apiUrl = import.meta.env.VITE_API_URL;
@@ -29,7 +30,6 @@ export default function CatalogoCursos() {
       .then(async (listaCursos) => {
         const base = Array.isArray(listaCursos) ? listaCursos : [];
 
-        // Trae en paralelo el detalle de cada curso (incluye temas, slugs y progreso del usuario)
         const cursosConTemas = await Promise.all(
           base.map(async (curso) => {
             if (Array.isArray(curso.temas) && curso.temas.length > 0) {
@@ -138,13 +138,12 @@ export default function CatalogoCursos() {
   return (
     <div className="catalogo-container">
       <header className="catalogo-header">
-        <h1 className="catalogo-titulo">Catálogo de Cursos</h1>
+        <h1 className="catalogo-titulo">Explora los Cursos</h1>
         <p className="catalogo-subtitulo">
-          Explora nuestras materias disponibles y selecciona una para ver su temario completo.
+          Domina las matemáticas paso a paso. Elige un curso para ver su temario.
         </p>
       </header>
 
-      {/* BARRA DE BÚSQUEDA Y FILTROS */}
       <section className="catalogo-controles" aria-label="Filtrar cursos">
         <div className="catalogo-buscador-box">
           <Search size={18} className="catalogo-buscador-icono" />
@@ -152,7 +151,7 @@ export default function CatalogoCursos() {
             type="text"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar curso o tema (ej. Álgebra, exponentes, ecuaciones...)"
+            placeholder="¿Qué deseas aprender hoy?"
             className="catalogo-buscador-input"
           />
           {busqueda && (
@@ -196,7 +195,6 @@ export default function CatalogoCursos() {
         )}
       </section>
 
-      {/* CONTADOR DE RESULTADOS */}
       {hayFiltrosActivos && (
         <div className="catalogo-resultados-meta">
           <span>
@@ -209,7 +207,6 @@ export default function CatalogoCursos() {
         </div>
       )}
 
-      {/* GRILLA DE CURSOS O ESTADO VACÍO */}
       {cursosFiltrados.length === 0 ? (
         <div className="catalogo-vacio">
           <BookOpen size={36} className="catalogo-vacio-icono" />
@@ -227,7 +224,9 @@ export default function CatalogoCursos() {
             <article key={curso.id} className="curso-card">
               <div>
                 <div className="curso-card-top">
-                  <span className="curso-icono">{curso.icono_url}</span>
+                  <span className="curso-icono">
+                    <IconoCurso valor={curso.icono_url} size={26} />
+                  </span>
                   <h2 className="curso-nombre">{curso.nombre}</h2>
                   {user?.token && curso.estaCompletado && (
                     <span className="curso-badge-completado" title="Curso completado">
@@ -239,7 +238,6 @@ export default function CatalogoCursos() {
 
                 <p className="curso-descripcion">{curso.descripcion}</p>
 
-                {/* Lista clicable de temas encontrados durante la búsqueda */}
                 {curso.temasCoincidentes.length > 0 && (
                   <div className="curso-temas-match">
                     <span className="curso-temas-match-label">
@@ -269,10 +267,13 @@ export default function CatalogoCursos() {
 
               <div className="curso-card-bottom">
                 <span className="curso-cant-temas">
-                  📚 {curso.totalTemas} {curso.totalTemas === 1 ? "tema" : "temas"}
+                  <BookOpen size={15} aria-hidden="true" />
+                  <span>
+                    {curso.totalTemas} {curso.totalTemas === 1 ? "tema" : "temas"}
+                  </span>
                 </span>
                 <Link to={`/cursos/${curso.id}`} className="curso-btn-explorar">
-                  Ver Temario →
+                  <span>Ver Temario</span>
                 </Link>
               </div>
             </article>
