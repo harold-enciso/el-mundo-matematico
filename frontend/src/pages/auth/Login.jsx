@@ -9,7 +9,8 @@ import Seo from "../../components/common/Seo";
 import visible from "../../assets/visible.svg";
 import invisible from "../../assets/invisible.svg";
 
-const RUTA_INTERNA_REGEX = /^\/(?!\/)[a-zA-Z0-9\-_/?=&%]+$/;
+const RUTA_INTERNA_REGEX = /^\/(?!\/)[a-zA-Z0-9\-_/?=&%]{1,512}$/;
+const JWT_TOKEN_REGEX = /^[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+$/;
 
 function esCorreoValido(valor) {
   const limpio = valor.trim();
@@ -24,15 +25,25 @@ function esCorreoValido(valor) {
 
 function sanitizarRutaInterna(rutaCruda) {
   if (typeof rutaCruda !== "string") return null;
-  const recortada = rutaCruda.trim();
-  if (!RUTA_INTERNA_REGEX.test(recortada)) return null;
+  const coincide = RUTA_INTERNA_REGEX.exec(rutaCruda.trim());
+  if (!coincide) return null;
   try {
-    const url = new URL(recortada, globalThis.location.origin);
+    const url = new URL(coincide[0], globalThis.location.origin);
     if (url.origin !== globalThis.location.origin) return null;
-    return `${url.pathname}${url.search}`;
+    const rutaNormalizada = `${url.pathname}${url.search}`;
+    const validada = RUTA_INTERNA_REGEX.exec(rutaNormalizada);
+    return validada ? validada[0] : null;
   } catch {
     return null;
   }
+}
+
+function sanitizarTokenJwt(tokenCrudo) {
+  if (typeof tokenCrudo !== "string" || tokenCrudo.length > 2048) {
+    return null;
+  }
+  const coincide = JWT_TOKEN_REGEX.exec(tokenCrudo.trim());
+  return coincide ? coincide[0] : null;
 }
 
 function obtenerMensajeErrorLogin(err) {
@@ -125,6 +136,30 @@ export default function Login() {
     void navigate("/dashboard");
   };
 
+  const completarInicioSesion = (data) => {
+    const tokenSeguro = sanitizarTokenJwt(data?.token);
+    if (!tokenSeguro) {
+      throw new Error("Token de autenticación inválido");
+    }
+
+    localStorage.setItem("token", tokenSeguro);
+    setUser({
+      token: tokenSeguro,
+      id: data.id,
+      email: data.email,
+      username: data.username,
+      role: data.role,
+      first_name: data.first_name,
+      last_name: data.last_name,
+      birth_date: data.birth_date,
+      country: data.country,
+      verified: data.verified,
+    });
+    hideLoading();
+    showToast("Login exitoso", "success");
+    redirigirPostLogin(data.role);
+  };
+
   const handleLogin = async (e) => {
     e?.preventDefault();
 
@@ -141,27 +176,7 @@ export default function Login() {
     showLoading("Iniciando sesión...");
     try {
       const data = await enviarCredencialesLogin(loginUrl, correo, contrasena);
-      if (typeof data?.token !== "string" || !data.token.trim()) {
-        throw new Error("Token de autenticación inválido");
-      }
-
-      const tokenLimpio = data.token.trim();
-      localStorage.setItem("token", tokenLimpio);
-      setUser({
-        token: tokenLimpio,
-        id: data.id,
-        email: data.email,
-        username: data.username,
-        role: data.role,
-        first_name: data.first_name,
-        last_name: data.last_name,
-        birth_date: data.birth_date,
-        country: data.country,
-        verified: data.verified,
-      });
-      hideLoading();
-      showToast("Login exitoso", "success");
-      redirigirPostLogin(data.role);
+      completarInicioSesion(data);
     } catch (err) {
       hideLoading();
       const { mensaje, tipo } = obtenerMensajeErrorLogin(err);
