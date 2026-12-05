@@ -18,7 +18,7 @@
 
 /* Tarjeta contenedora */
 .modal-content {
-    background: #ffffff;
+    background-color: #ffffff;
     color: #0f172a;
     border: 1px solid #e2e8f0;
     border-radius: 16px;
@@ -30,7 +30,6 @@
     flex-direction: column;
     align-items: center;
     text-align: center;
-    
     transform: scale(0.95) translateY(10px);
     opacity: 0;
     transition: transform 0.2s ease-out, opacity 0.2s ease-out;
@@ -82,7 +81,7 @@
     font-weight: 600;
     border: none;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease, color 0.2s ease;
     flex: 1;
 }
 
@@ -135,4 +134,14 @@
 @keyframes rotar {
     0% { transform: rotate(0deg); }
     100% { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .modal-overlay,
+    .modal-content,
+    .modal-button,
+    .loading-spinner {
+        animation: none;
+        transition: none;
+    }
 }

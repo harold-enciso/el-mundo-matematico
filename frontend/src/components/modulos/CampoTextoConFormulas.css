@@ -43,7 +43,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .btn-formato-texto:hover {
@@ -68,7 +68,7 @@
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .btn-insertar-math-inline:hover {
@@ -85,7 +85,7 @@
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
 .btn-mini-simbolo:hover {
@@ -104,7 +104,7 @@
   background-color: #ffffff;
   outline: none;
   cursor: text;
-  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 .area-editable-hibrida.multilinea {
@@ -155,4 +155,15 @@
 .area-editable-hibrida math-field.math-inline-embed::part(virtual-keyboard-toggle),
 .area-editable-hibrida math-field.math-inline-embed::part(menu-toggle) {
   display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .campo-hibrido-wrapper,
+  .btn-formato-texto,
+  .btn-insertar-math-inline,
+  .btn-mini-simbolo,
+  .area-editable-hibrida math-field.math-inline-embed {
+    animation: none;
+    transition: none;
+  }
 }
