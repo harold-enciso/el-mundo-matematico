@@ -21,9 +21,9 @@ const SECCIONES_INTERFAZ = [
   {
     id: "tableros-independientes",
     Icono: Layers,
-    titulo: "3 tableros guardados en paralelo",
+    titulo: "3 tableros en paralelo y cierre de sesión",
     descripcion:
-      "Fácil, Medio y Difícil conservan su propio tablero, notas y tiempo de forma independiente. Puedes cambiar de dificultad y volver cuando quieras; solo el botón Nuevo reinicia el tablero activo.",
+      "Fácil, Medio y Difícil conservan su tablero durante 24 horas de actividad. Usa Nuevo para reiniciar el nivel activo o Salir para finalizar la sesión y volver a elegir nivel desde cero.",
   },
   {
     id: "herramientas-tablero",
@@ -44,7 +44,7 @@ const SECCIONES_INTERFAZ = [
     Icono: Trophy,
     titulo: "Errores, Pausa y Mis Mejores Puntajes",
     descripcion:
-      "Tienes un máximo de 3 errores por tablero. Pausar detiene el reloj y oculta los números. Al ganar puedes guardar hasta 3 récords personales (10 para administradores) con fecha y hora.",
+      "Tienes un máximo de 3 errores por tablero. Pausar detiene el reloj y oculta los números. Al ganar puedes guardar récords personales con fecha y hora.",
   },
 ];
 

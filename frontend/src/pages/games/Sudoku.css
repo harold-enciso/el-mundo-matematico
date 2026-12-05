@@ -273,6 +273,118 @@
   line-height: 1;
 }
 
+/* Selector inicial de dificultad (nueva sesión) */
+.sudoku-inicio-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(14, 7, 30, 0.96);
+  backdrop-filter: blur(7px);
+  border-radius: 10px;
+  border: 2px solid rgba(168, 85, 247, 0.55);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px;
+  gap: 10px;
+  z-index: 6;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(168, 85, 247, 0.45) rgba(12, 6, 26, 0.6);
+}
+
+.sudoku-inicio-header {
+  text-align: center;
+}
+
+.sudoku-inicio-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(168, 85, 247, 0.18);
+  border: 1px solid rgba(168, 85, 247, 0.35);
+  color: #d8b4fe;
+  font-size: 0.72rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.sudoku-inicio-header h3 {
+  margin: 0 0 3px 0;
+  color: #ffffff;
+  font-size: 1.12rem;
+}
+
+.sudoku-inicio-header p {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.sudoku-inicio-opciones {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sudoku-inicio-opcion {
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.sudoku-inicio-opcion:hover {
+  border-color: rgba(168, 85, 247, 0.5);
+  background: rgba(168, 85, 247, 0.1);
+}
+
+.sudoku-inicio-opcion.seleccionada {
+  border-color: #a855f7;
+  background: rgba(168, 85, 247, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(216, 180, 254, 0.4);
+}
+
+.sudoku-inicio-opcion-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.sudoku-inicio-opcion-top strong {
+  font-size: 0.9rem;
+  color: #ffffff;
+}
+
+.sudoku-inicio-opcion-top span {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #d8b4fe;
+  background: rgba(168, 85, 247, 0.2);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.sudoku-inicio-opcion p {
+  margin: 0;
+  font-size: 0.76rem;
+  color: #cbd5e1;
+  line-height: 1.36;
+}
+
+.sudoku-inicio-confirmar {
+  width: 100%;
+  flex-shrink: 0;
+}
+
 /* Overlay de Pausa / Game Over */
 .sudoku-overlay-estado {
   position: absolute;
@@ -305,6 +417,14 @@
   line-height: 1.45;
 }
 
+.sudoku-overlay-acciones {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .sudoku-btn-overlay {
   display: inline-flex;
   align-items: center;
@@ -327,6 +447,27 @@
   transform: translateY(-1px);
 }
 
+.sudoku-btn-overlay-secundario {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.sudoku-btn-overlay-secundario:hover {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+
 /* =========================================
    CONTROLES INFERIORES Y TECLADO NUMÉRICO
    ========================================= */
@@ -343,7 +484,7 @@
 .sudoku-herramientas-fila {
   display: flex;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
   margin-bottom: 14px;
 }
@@ -352,12 +493,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 13px;
+  padding: 8px 12px;
   border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.05);
   color: #e2e8f0;
-  font-size: 0.84rem;
+  font-size: 0.83rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.18s ease;
@@ -367,6 +508,12 @@
   border-color: #a855f7;
   background: rgba(168, 85, 247, 0.18);
   color: #ffffff;
+}
+
+.sudoku-tool-btn.peligro:hover:not(:disabled) {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: rgba(239, 68, 68, 0.18);
+  color: #fecaca;
 }
 
 .sudoku-tool-btn.activo {
@@ -945,6 +1092,15 @@
 }
 
 @media (max-width: 640px) {
+  .sudoku-inicio-overlay {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .sudoku-inicio-opcion {
+    padding: 7px 10px;
+  }
+
   .sudoku-guia-backdrop {
     align-items: flex-end;
     padding: 0;
