@@ -7,6 +7,10 @@ from schemas.juegos_schema import PuntajeJuegoCreate, PuntajeJuegoResponse
 LIMITE_SLOTS_USUARIO = 3
 LIMITE_SLOTS_ADMIN = 10
 
+CLAVE_MEJOR_PUNTAJE = "mejor_puntaje"
+CLAVE_PARTIDAS_GUARDADAS = "partidas_guardadas"
+CLAVE_SUMA_PUNTAJES = "suma_puntajes"
+
 
 def obtener_limite_slots(user: User) -> int:
     if (user.role or "").lower() == "admin":
@@ -14,87 +18,85 @@ def obtener_limite_slots(user: User) -> int:
     return LIMITE_SLOTS_USUARIO
 
 
+def _consultar_registros_usuario(
+    db: Session, user_id: int, juego_id: str | None = None
+) -> list[PuntajeJuego]:
+    query = db.query(PuntajeJuego).filter(PuntajeJuego.user_id == user_id)
+    if juego_id is not None:
+        query = query.filter(PuntajeJuego.juego_id == juego_id)
+
+    return query.order_by(
+        PuntajeJuego.puntaje.desc(),
+        PuntajeJuego.tiempo_segundos.asc(),
+        PuntajeJuego.creado_en.desc(),
+    ).all()
+
+
 def listar_puntajes_usuario(
     db: Session, user: User, juego_id: str
 ) -> list[PuntajeJuego]:
-    return (
-        db.query(PuntajeJuego)
-        .filter(
-            PuntajeJuego.user_id == user.id,
-            PuntajeJuego.juego_id == juego_id,
-        )
-        .order_by(
-            PuntajeJuego.puntaje.desc(),
-            PuntajeJuego.tiempo_segundos.asc(),
-            PuntajeJuego.creado_en.desc(),
-        )
-        .all()
-    )
+    return _consultar_registros_usuario(db, user.id, juego_id)
 
 
 def obtener_resumen_juegos_usuario(
     db: Session, user: User
 ) -> dict[str, dict]:
-    registros = (
-        db.query(PuntajeJuego)
-        .filter(PuntajeJuego.user_id == user.id)
-        .order_by(
-            PuntajeJuego.puntaje.desc(),
-            PuntajeJuego.tiempo_segundos.asc(),
-            PuntajeJuego.creado_en.desc(),
-        )
-        .all()
-    )
+    registros = _consultar_registros_usuario(db, user.id)
 
     resumen: dict[str, dict] = {}
     for reg in registros:
         actual = resumen.get(reg.juego_id)
         if actual is None:
             resumen[reg.juego_id] = {
-                "mejor_puntaje": reg.puntaje,
+                CLAVE_MEJOR_PUNTAJE: reg.puntaje,
                 "mejor_tiempo_segundos": reg.tiempo_segundos,
                 "dificultad": reg.dificultad,
-                "partidas_guardadas": 1,
+                CLAVE_PARTIDAS_GUARDADAS: 1,
             }
         else:
-            actual["partidas_guardadas"] += 1
+            actual[CLAVE_PARTIDAS_GUARDADAS] += 1
 
     return resumen
+
+
+def _crear_estadistica_juego(reg: PuntajeJuego) -> dict:
+    return {
+        "juego_id": reg.juego_id,
+        CLAVE_MEJOR_PUNTAJE: reg.puntaje,
+        "mejor_tiempo_segundos": reg.tiempo_segundos,
+        "dificultad_mejor": reg.dificultad,
+        CLAVE_PARTIDAS_GUARDADAS: 1,
+        CLAVE_SUMA_PUNTAJES: reg.puntaje,
+        "total_errores": reg.errores or 0,
+        "total_pistas": reg.pistas_usadas or 0,
+        "ultima_fecha": reg.creado_en.isoformat() if reg.creado_en else None,
+    }
+
+
+def _actualizar_estadistica_juego(stats: dict, reg: PuntajeJuego) -> None:
+    stats[CLAVE_PARTIDAS_GUARDADAS] += 1
+    stats[CLAVE_SUMA_PUNTAJES] += reg.puntaje
+    stats["total_errores"] += reg.errores or 0
+    stats["total_pistas"] += reg.pistas_usadas or 0
 
 
 def _acumular_estadisticas_por_juego(
     registros: list[PuntajeJuego],
 ) -> tuple[dict[str, dict], PuntajeJuego | None]:
     por_juego: dict[str, dict] = {}
-    mejor_global: PuntajeJuego | None = None
+    mejor_global = registros[0] if registros else None
 
     for reg in registros:
-        if mejor_global is None:
-            mejor_global = reg
-
         stats = por_juego.get(reg.juego_id)
         if stats is None:
-            por_juego[reg.juego_id] = {
-                "juego_id": reg.juego_id,
-                "mejor_puntaje": reg.puntaje,
-                "mejor_tiempo_segundos": reg.tiempo_segundos,
-                "dificultad_mejor": reg.dificultad,
-                "partidas_guardadas": 1,
-                "suma_puntajes": reg.puntaje,
-                "total_errores": reg.errores or 0,
-                "total_pistas": reg.pistas_usadas or 0,
-                "ultima_fecha": reg.creado_en.isoformat() if reg.creado_en else None,
-            }
+            por_juego[reg.juego_id] = _crear_estadistica_juego(reg)
         else:
-            stats["partidas_guardadas"] += 1
-            stats["suma_puntajes"] += reg.puntaje
-            stats["total_errores"] += reg.errores or 0
-            stats["total_pistas"] += reg.pistas_usadas or 0
+            _actualizar_estadistica_juego(stats, reg)
 
     for stats in por_juego.values():
-        cantidad = stats["partidas_guardadas"]
-        stats["promedio_puntaje"] = round(stats["suma_puntajes"] / cantidad) if cantidad > 0 else 0
-        del stats["suma_puntajes"]
+        cantidad = stats[CLAVE_PARTIDAS_GUARDADAS]
+        suma = stats.pop(CLAVE_SUMA_PUNTAJES, 0)
+        stats["promedio_puntaje"] = round(suma / cantidad) if cantidad > 0 else 0
 
     return por_juego, mejor_global
 
@@ -102,20 +104,11 @@ def _acumular_estadisticas_por_juego(
 def obtener_dashboard_juegos_usuario(
     db: Session, user: User
 ) -> dict:
-    registros_ordenados = (
-        db.query(PuntajeJuego)
-        .filter(PuntajeJuego.user_id == user.id)
-        .order_by(
-            PuntajeJuego.puntaje.desc(),
-            PuntajeJuego.tiempo_segundos.asc(),
-            PuntajeJuego.creado_en.desc(),
-        )
-        .all()
-    )
-
+    registros_ordenados = _consultar_registros_usuario(db, user.id)
     por_juego, mejor_global = _acumular_estadisticas_por_juego(registros_ordenados)
+
     puntaje_acumulado_top = sum(
-        item["mejor_puntaje"] for item in por_juego.values()
+        item[CLAVE_MEJOR_PUNTAJE] for item in por_juego.values()
     )
 
     historial_reciente = sorted(
@@ -131,7 +124,11 @@ def obtener_dashboard_juegos_usuario(
             "puntaje": mejor_global.puntaje,
             "tiempo_segundos": mejor_global.tiempo_segundos,
             "dificultad": mejor_global.dificultad,
-            "creado_en": mejor_global.creado_en.isoformat() if mejor_global.creado_en else None,
+            "creado_en": (
+                mejor_global.creado_en.isoformat()
+                if mejor_global.creado_en
+                else None
+            ),
         }
 
     return {
@@ -168,10 +165,8 @@ def guardar_puntaje_usuario(
 
     registros_ordenados = listar_puntajes_usuario(db, user, nuevo_registro.juego_id)
 
-    if len(registros_ordenados) > limite:
-        excedentes = registros_ordenados[limite:]
-        for registro in excedentes:
-            db.delete(registro)
+    for registro in registros_ordenados[limite:]:
+        db.delete(registro)
 
     db.commit()
     return listar_puntajes_usuario(db, user, nuevo_registro.juego_id)
