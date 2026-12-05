@@ -1,5 +1,5 @@
 import "./Dropdown.css";
-import { useState, useEffect, useRef, useContext } from "react";
+import { useState, useEffect, useRef, useContext, useCallback } from "react";
 import { UserContext, esRutaPrivada } from "../../context/UserContext";
 import { SidebarContext } from "../../context/SidebarContext";
 import { useNavigate, useLocation, Link } from "react-router-dom";
@@ -25,22 +25,22 @@ export default function DropdownPerfil() {
   const { user, cargando, logout } = useContext(UserContext);
   const sidebarCtx = useContext(SidebarContext);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     setIsAnimating(false);
     setTimeout(() => setOpen(false), 200);
-  };
+  }, []);
 
   const toggleMenu = () => {
     if (open) {
       handleClose();
-    } else {
-      // Si el sidebar izquierdo está abierto en móvil/tablet, ciérralo para que no se encimen
-      if (sidebarCtx?.esTabletOMovil && sidebarCtx?.sidebarAbierto) {
-        sidebarCtx.cerrarSidebar();
-      }
-      setOpen(true);
-      setTimeout(() => setIsAnimating(true), 10);
+      return;
     }
+
+    if (sidebarCtx?.esTabletOMovil && sidebarCtx?.sidebarAbierto) {
+      sidebarCtx.cerrarSidebar();
+    }
+    setOpen(true);
+    setTimeout(() => setIsAnimating(true), 10);
   };
 
   useEffect(() => {
@@ -51,14 +51,14 @@ export default function DropdownPerfil() {
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [open]);
+  }, [open, handleClose]);
 
   const handleCerrarSesion = () => {
     handleClose();
     logout();
     showToast("Sesión cerrada", "info");
     if (esRutaPrivada(location.pathname)) {
-      navigate("/login");
+      void navigate("/login");
     }
   };
 
@@ -79,18 +79,28 @@ export default function DropdownPerfil() {
         aria-expanded={open}
       >
         <span className="perfil-avatar-circulo">{inicial}</span>
-        <ChevronDown size={15} className={`perfil-chevron ${open ? "rotado" : ""}`} />
+        <ChevronDown
+          size={15}
+          className={`perfil-chevron ${open ? "rotado" : ""}`}
+        />
       </button>
 
       {open && (
-        <div className={`dropdown-menu dropdown-perfil-card right ${isAnimating ? "visible" : "closing"}`}>
-          {/* 1. Tarjeta de identidad */}
+        <div
+          className={`dropdown-menu dropdown-perfil-card right ${
+            isAnimating ? "visible" : "closing"
+          }`}
+        >
           <div className="perfil-card-top">
             <div className="perfil-avatar-grande">{inicial}</div>
             <div className="perfil-card-datos">
               <div className="perfil-card-nombre-fila">
                 <span className="perfil-card-nombre">{nombreMostrar}</span>
-                <span className={`perfil-role-badge ${user.role === "admin" ? "admin" : ""}`}>
+                <span
+                  className={`perfil-role-badge ${
+                    user.role === "admin" ? "admin" : ""
+                  }`}
+                >
                   {user.role === "admin" ? "Admin" : "Estudiante"}
                 </span>
               </div>
@@ -100,7 +110,6 @@ export default function DropdownPerfil() {
 
           <hr className="linea" />
 
-          {/* 2. Accesos rápidos sin duplicar el menú actual */}
           <div className="perfil-lista">
             {location.pathname !== "/perfil" && (
               <Link to="/perfil" onClick={handleClose} className="perfil-link">
@@ -110,14 +119,22 @@ export default function DropdownPerfil() {
             )}
 
             {user.role === "admin" && !enAdmin && (
-              <Link to="/admin/dashboard" onClick={handleClose} className="perfil-link destacado">
+              <Link
+                to="/admin/dashboard"
+                onClick={handleClose}
+                className="perfil-link destacado"
+              >
                 <ShieldCheck size={16} />
                 <span>Panel Administrador</span>
               </Link>
             )}
 
             {!enUserDashboard && (
-              <Link to="/dashboard" onClick={handleClose} className="perfil-link">
+              <Link
+                to="/dashboard"
+                onClick={handleClose}
+                className="perfil-link"
+              >
                 <LayoutDashboard size={16} />
                 <span>Panel Estudiante</span>
               </Link>
@@ -136,8 +153,11 @@ export default function DropdownPerfil() {
 
           <hr className="linea" />
 
-          {/* 3. Acción de cierre */}
-          <button type="button" onClick={handleCerrarSesion} className="perfil-btn rojo">
+          <button
+            type="button"
+            onClick={handleCerrarSesion}
+            className="perfil-btn rojo"
+          >
             <LogOut size={16} />
             <span>Cerrar Sesión</span>
           </button>

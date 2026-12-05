@@ -182,8 +182,23 @@
 }
 
 .barra-nombre {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
   font-weight: 600;
   color: #1e293b;
+}
+
+.barra-curso-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background-color: #f3e8ff;
+  color: #6d07cc;
+  flex-shrink: 0;
 }
 
 .barra-numeros {

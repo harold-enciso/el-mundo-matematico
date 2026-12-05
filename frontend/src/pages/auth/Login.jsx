@@ -9,6 +9,17 @@ import Seo from "../../components/common/Seo";
 import visible from "../../assets/visible.svg";
 import invisible from "../../assets/invisible.svg";
 
+function esCorreoValido(valor) {
+  const limpio = valor.trim();
+  const indiceArroba = limpio.indexOf("@");
+  if (indiceArroba <= 0 || indiceArroba !== limpio.lastIndexOf("@")) {
+    return false;
+  }
+  const dominio = limpio.slice(indiceArroba + 1);
+  const indicePunto = dominio.indexOf(".");
+  return indicePunto > 0 && indicePunto < dominio.length - 1;
+}
+
 export default function Login() {
   const { showLoading, hideLoading } = useContext(ModalContext);
   const { showToast } = useToast();
@@ -24,113 +35,116 @@ export default function Login() {
 
   const apiUrl = import.meta.env.VITE_API_URL;
   const loginUrl = `${apiUrl}/auth/login`;
-  const emailRegex = /^[^\s@]+@[^\s@.]+\.[^\s@.]+$/;
 
   useEffect(() => {
     const redirectParam = searchParams.get("redirect");
-    if (redirectParam && redirectParam.startsWith("/")) {
+    if (redirectParam?.startsWith("/")) {
       localStorage.setItem("post_auth_redirect", redirectParam);
     }
   }, [searchParams]);
 
-  const handleLogin = (e) => {
-    if (e) e.preventDefault();
+  const limpiarFormulario = () => {
+    setCorreo("");
+    setCorreoTocado(false);
+    setContrasena("");
+    setContrasenaTocada(false);
+  };
+
+  const redirigirPostLogin = (rol) => {
+    const destino = localStorage.getItem("post_auth_redirect");
+    if (destino) {
+      localStorage.removeItem("post_auth_redirect");
+      void navigate(destino);
+      return;
+    }
+
+    if (rol === "admin") {
+      void navigate("/admin/dashboard");
+      return;
+    }
+    void navigate("/dashboard");
+  };
+
+  const handleLogin = async (e) => {
+    e?.preventDefault();
 
     if (!correo.trim() || !contrasena.trim()) {
       showToast("Completa todos los campos", "warning");
       return;
     }
 
-    if (!emailRegex.test(correo)) {
+    if (!esCorreoValido(correo)) {
       showToast("Ingresa un correo electrónico válido", "warning");
       return;
     }
 
     showLoading("Iniciando sesión...");
-    fetch(loginUrl, {
-      method: "POST",
-      headers: {
-        "Content-type": "application/json",
-      },
-      body: JSON.stringify({
-        email: correo.trim().toLowerCase(),
-        password: contrasena,
-      }),
-    })
-      .then((res) => {
-        return res
-          .json()
-          .catch(() => ({}))
-          .then((data) => {
-            if (!res.ok) {
-              const error = new Error(data.detail || data.message || "Error en la solicitud");
-              Object.assign(error, data, { status_code: res.status });
-              throw error;
-            }
-            return data;
-          });
-      })
-      .then((data) => {
-        localStorage.setItem("token", data.token);
-        setUser({
-          token: data.token,
-          id: data.id,
-          email: data.email,
-          username: data.username,
-          role: data.role,
-          first_name: data.first_name,
-          last_name: data.last_name,
-          birth_date: data.birth_date,
-          country: data.country,
-          verified: data.verified,
-        });
-        hideLoading();
-        showToast("Login exitoso", "success");
-
-        const destino = localStorage.getItem("post_auth_redirect");
-        if (destino) {
-          localStorage.removeItem("post_auth_redirect");
-          navigate(destino);
-          return;
-        }
-
-        if (data.role === "admin") {
-          navigate("/admin/dashboard");
-          return;
-        }
-        navigate("/dashboard");
-      })
-      .catch((err) => {
-        console.log(err.detail);
-        hideLoading();
-        if (err.status_code === 401) {
-          showToast("Credenciales incorrectas. Por favor, verifica tus datos.", "warning");
-          setCorreo("");
-          setCorreoTocado(false);
-          setContrasena("");
-          setContrasenaTocada(false);
-          return;
-        }
-        if (err.status_code === 403) {
-          showToast("Cuenta no verificada. Por favor, revisa tu correo.", "warning");
-          setCorreo("");
-          setCorreoTocado(false);
-          setContrasena("");
-          setContrasenaTocada(false);
-          return;
-        }
-        showToast("Error al iniciar sesión", "error");
-        setCorreo("");
-        setCorreoTocado(false);
-        setContrasena("");
-        setContrasenaTocada(false);
+    try {
+      const res = await fetch(loginUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: correo.trim().toLowerCase(),
+          password: contrasena,
+        }),
       });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const error = new Error(
+          data.detail || data.message || "Error en la solicitud"
+        );
+        Object.assign(error, data, { status_code: res.status });
+        throw error;
+      }
+
+      localStorage.setItem("token", data.token);
+      setUser({
+        token: data.token,
+        id: data.id,
+        email: data.email,
+        username: data.username,
+        role: data.role,
+        first_name: data.first_name,
+        last_name: data.last_name,
+        birth_date: data.birth_date,
+        country: data.country,
+        verified: data.verified,
+      });
+      hideLoading();
+      showToast("Login exitoso", "success");
+      redirigirPostLogin(data.role);
+    } catch (err) {
+      hideLoading();
+      if (err?.status_code === 401) {
+        showToast(
+          "Credenciales incorrectas. Por favor, verifica tus datos.",
+          "warning"
+        );
+      } else if (err?.status_code === 403) {
+        showToast(
+          "Cuenta no verificada. Por favor, revisa tu correo.",
+          "warning"
+        );
+      } else {
+        showToast("Error al iniciar sesión", "error");
+      }
+      limpiarFormulario();
+    }
   };
 
   return (
     <div className="fondo-login">
       <Seo title="Iniciar Sesión | El Mundo Matemático" noindex />
-      <form className="recuadro-login" onSubmit={handleLogin} autoComplete="off">
+      <form
+        className="recuadro-login"
+        onSubmit={(e) => {
+          void handleLogin(e);
+        }}
+        autoComplete="off"
+      >
         <h1>Iniciar Sesión</h1>
         <div className="grupo-input">
           <label htmlFor="email">Correo electrónico</label>
@@ -144,7 +158,13 @@ export default function Login() {
             onChange={(e) => setCorreo(e.target.value)}
             onBlur={() => setCorreoTocado(true)}
           />
-          <span className={correoTocado && correo.length === 0 ? "error-visible" : "error-oculto"}>
+          <span
+            className={
+              correoTocado && correo.length === 0
+                ? "error-visible"
+                : "error-oculto"
+            }
+          >
             Ingrese su correo electrónico
           </span>
         </div>
@@ -168,15 +188,23 @@ export default function Login() {
             <button
               type="button"
               className="btn-toggle-password"
-              onClick={() => setMostrarContrasena(!mostrarContrasena)}
-              aria-label={mostrarContrasena ? "Ocultar contraseña" : "Mostrar contraseña"}
-              tabIndex="-1"
+              onClick={() => setMostrarContrasena((prev) => !prev)}
+              aria-label={
+                mostrarContrasena ? "Ocultar contraseña" : "Mostrar contraseña"
+              }
+              tabIndex={-1}
             >
               <img src={mostrarContrasena ? visible : invisible} alt="" />
             </button>
           </div>
 
-          <span className={contrasenaTocada && contrasena.length === 0 ? "error-visible" : "error-oculto"}>
+          <span
+            className={
+              contrasenaTocada && contrasena.length === 0
+                ? "error-visible"
+                : "error-oculto"
+            }
+          >
             Ingrese su contraseña
           </span>
         </div>

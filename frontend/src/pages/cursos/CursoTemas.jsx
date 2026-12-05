@@ -9,6 +9,99 @@ import { RenderizadorBloques } from "../../components/modulos/RenderizadorBloque
 import { IconoCurso } from "../../components/common/IconoCurso";
 import { descargarElementoComoPdf } from "../../utils/exportarPdf";
 
+async function obtenerDetalleTemaParaPdf(apiUrl, cursoId, tema) {
+  const res = await fetch(`${apiUrl}/cursos/${cursoId}/temas/${tema.slug}`);
+  if (!res.ok) {
+    throw new Error(`Error al cargar el tema ${tema.titulo}`);
+  }
+  const data = await res.json();
+  return {
+    ...tema,
+    bloques: data.bloques || [],
+  };
+}
+
+function ItemTemaCurso({ cursoId, tema, index, estaCompletado }) {
+  return (
+    <div className={`tema-item-card ${estaCompletado ? "completado" : ""}`}>
+      <div className={`tema-numero ${estaCompletado ? "completado" : ""}`}>
+        {estaCompletado ? (
+          <Check size={18} strokeWidth={2.6} />
+        ) : (
+          String(index + 1).padStart(2, "0")
+        )}
+      </div>
+
+      <div className="tema-info-content">
+        <div className="tema-titulo-fila">
+          <h3 className="tema-item-titulo">{tema.titulo}</h3>
+          {estaCompletado && (
+            <span className="tema-check-label">Completado</span>
+          )}
+        </div>
+        <p className="tema-item-descripcion">{tema.descripcion}</p>
+        <span className="tema-duracion-tag">
+          <Clock size={13} aria-hidden="true" />
+          <span>{tema.duracion_estimada}</span>
+        </span>
+      </div>
+
+      <div className="tema-accion">
+        <Link
+          to={`/cursos/${cursoId}/${tema.slug}`}
+          className={`btn-iniciar-leccion ${estaCompletado ? "repasar" : ""}`}
+        >
+          {estaCompletado ? "Repasar" : "Estudiar"}
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function VistaImpresionCurso({ pdfCursoRef, curso, temasConBloques }) {
+  return (
+    <div className="pdf-offscreen-host" aria-hidden="true">
+      <div ref={pdfCursoRef} className="pdf-guia-hoja">
+        <div className="curso-print-portada">
+          <div className="curso-print-marca">
+            El Mundo Matemático · Guía de Estudio
+          </div>
+          <h1 className="curso-print-titulo">{curso.nombre}</h1>
+          {curso.descripcion && (
+            <p className="curso-print-descripcion">{curso.descripcion}</p>
+          )}
+          <div className="curso-print-meta">
+            Contenido completo ({temasConBloques.length}{" "}
+            {temasConBloques.length === 1 ? "tema" : "temas"})
+          </div>
+        </div>
+
+        {temasConBloques.map((temaItem, idx) => (
+          <article
+            key={`print-${temaItem.id}`}
+            className={`curso-print-tema-bloque ${
+              idx > 0 ? "con-salto-pagina" : ""
+            }`}
+          >
+            <div className="curso-print-tema-header">
+              <span className="curso-print-tema-indice">
+                Tema {String(idx + 1).padStart(2, "0")}
+                {temaItem.duracion_estimada
+                  ? ` · ${temaItem.duracion_estimada}`
+                  : ""}
+              </span>
+              <h2>{temaItem.titulo}</h2>
+              {temaItem.descripcion && <p>{temaItem.descripcion}</p>}
+            </div>
+
+            <RenderizadorBloques bloques={temaItem.bloques} />
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function CursoTemas() {
   const { cursoId } = useParams();
   const { user } = useContext(UserContext);
@@ -24,45 +117,78 @@ export default function CursoTemas() {
   const [temasConBloques, setTemasConBloques] = useState([]);
 
   useEffect(() => {
+    if (!apiUrl || !cursoId) {
+      setCargando(false);
+      return undefined;
+    }
+
+    const controller = new AbortController();
     setCargando(true);
-    fetch(`${apiUrl}/cursos/${cursoId}`)
-      .then((res) => {
-        if (!res.ok) throw new Error("Curso no encontrado");
-        return res.json();
-      })
-      .then((data) => {
+
+    const cargarTemario = async () => {
+      try {
+        const res = await fetch(`${apiUrl}/cursos/${cursoId}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          throw new Error("Curso no encontrado");
+        }
+        const data = await res.json();
         setCurso(data.curso);
         setTemas(data.temas || []);
-        setCargando(false);
-      })
-      .catch((err) => {
-        console.error("Error al cargar temario:", err);
-        setCargando(false);
-      });
+      } catch (err) {
+        if (err?.name !== "AbortError") {
+          console.error("Error al cargar temario:", err);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setCargando(false);
+        }
+      }
+    };
+
+    void cargarTemario();
+
+    return () => {
+      controller.abort();
+    };
   }, [apiUrl, cursoId]);
 
   useEffect(() => {
-    if (!user?.token) {
+    if (!apiUrl || !cursoId || !user?.token) {
       setCompletadosIds([]);
-      return;
+      return undefined;
     }
 
-    fetch(`${apiUrl}/progreso/curso/${cursoId}`, {
-      headers: {
-        Authorization: `Bearer ${user.token}`,
-      },
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
+    const controller = new AbortController();
+
+    const cargarProgreso = async () => {
+      try {
+        const res = await fetch(`${apiUrl}/progreso/curso/${cursoId}`, {
+          signal: controller.signal,
+          headers: {
+            Authorization: `Bearer ${user.token}`,
+          },
+        });
+        if (!res.ok) return;
+        const data = await res.json();
         if (data?.temas_completados) {
           setCompletadosIds(data.temas_completados);
         }
-      })
-      .catch(() => {});
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+      }
+    };
+
+    void cargarProgreso();
+
+    return () => {
+      controller.abort();
+    };
   }, [apiUrl, cursoId, user?.token]);
 
   useEffect(() => {
-    if (temasConBloques.length === 0 || !curso) return;
+    if (temasConBloques.length === 0 || !curso) return undefined;
 
     let cancelado = false;
 
@@ -85,7 +211,7 @@ export default function CursoTemas() {
       }
     };
 
-    generar();
+    void generar();
 
     return () => {
       cancelado = true;
@@ -93,22 +219,13 @@ export default function CursoTemas() {
   }, [temasConBloques, curso, showToast]);
 
   const handleExportarCursoPdf = async () => {
-    if (!curso || temas.length === 0 || preparandoPdf) return;
+    if (!apiUrl || !curso || temas.length === 0 || preparandoPdf) return;
 
     setPreparandoPdf(true);
     try {
       const respuestas = await Promise.all(
-        temas.map(async (tema) => {
-          const res = await fetch(`${apiUrl}/cursos/${cursoId}/temas/${tema.slug}`);
-          if (!res.ok) throw new Error(`Error al cargar el tema ${tema.titulo}`);
-          const data = await res.json();
-          return {
-            ...tema,
-            bloques: data.bloques || [],
-          };
-        })
+        temas.map((tema) => obtenerDetalleTemaParaPdf(apiUrl, cursoId, tema))
       );
-
       setTemasConBloques(respuestas);
     } catch (err) {
       console.error("Error obteniendo temas para el PDF:", err);
@@ -144,7 +261,9 @@ export default function CursoTemas() {
   }
 
   const totalTemas = temas.length;
-  const totalCompletados = temas.filter((t) => completadosIds.includes(t.id)).length;
+  const totalCompletados = temas.filter((t) =>
+    completadosIds.includes(t.id)
+  ).length;
   const porcentajeCurso =
     totalTemas > 0 ? Math.round((totalCompletados / totalTemas) * 100) : 0;
 
@@ -194,7 +313,9 @@ export default function CursoTemas() {
             <button
               type="button"
               className="btn-exportar-curso-pdf"
-              onClick={handleExportarCursoPdf}
+              onClick={() => {
+                void handleExportarCursoPdf();
+              }}
               disabled={preparandoPdf}
               title="Descargar todo el curso completo en un solo PDF"
             >
@@ -218,83 +339,24 @@ export default function CursoTemas() {
         <h2 className="temario-subtitulo">Temas del curso</h2>
 
         <div className="temas-grid">
-          {temas.map((tema, index) => {
-            const estaCompletado = completadosIds.includes(tema.id);
-            return (
-              <div
-                key={tema.id}
-                className={`tema-item-card ${estaCompletado ? "completado" : ""}`}
-              >
-                <div className={`tema-numero ${estaCompletado ? "completado" : ""}`}>
-                  {estaCompletado ? (
-                    <Check size={18} strokeWidth={2.6} />
-                  ) : (
-                    String(index + 1).padStart(2, "0")
-                  )}
-                </div>
-
-                <div className="tema-info-content">
-                  <div className="tema-titulo-fila">
-                    <h3 className="tema-item-titulo">{tema.titulo}</h3>
-                    {estaCompletado && (
-                      <span className="tema-check-label">Completado</span>
-                    )}
-                  </div>
-                  <p className="tema-item-descripcion">{tema.descripcion}</p>
-                  <span className="tema-duracion-tag">
-                    <Clock size={13} aria-hidden="true" />
-                    <span>{tema.duracion_estimada}</span>
-                  </span>
-                </div>
-
-                <div className="tema-accion">
-                  <Link
-                    to={`/cursos/${curso.id}/${tema.slug}`}
-                    className={`btn-iniciar-leccion ${estaCompletado ? "repasar" : ""}`}
-                  >
-                    {estaCompletado ? "Repasar" : "Estudiar"}
-                  </Link>
-                </div>
-              </div>
-            );
-          })}
+          {temas.map((tema, index) => (
+            <ItemTemaCurso
+              key={tema.id}
+              cursoId={curso.id}
+              tema={tema}
+              index={index}
+              estaCompletado={completadosIds.includes(tema.id)}
+            />
+          ))}
         </div>
       </section>
 
       {temasConBloques.length > 0 && (
-        <div className="pdf-offscreen-host" aria-hidden="true">
-          <div ref={pdfCursoRef} className="pdf-guia-hoja">
-            <div className="curso-print-portada">
-              <div className="curso-print-marca">El Mundo Matemático · Guía de Estudio</div>
-              <h1 className="curso-print-titulo">{curso.nombre}</h1>
-              {curso.descripcion && (
-                <p className="curso-print-descripcion">{curso.descripcion}</p>
-              )}
-              <div className="curso-print-meta">
-                Contenido completo ({temasConBloques.length}{" "}
-                {temasConBloques.length === 1 ? "tema" : "temas"})
-              </div>
-            </div>
-
-            {temasConBloques.map((temaItem, idx) => (
-              <article
-                key={`print-${temaItem.id}`}
-                className={`curso-print-tema-bloque ${idx > 0 ? "con-salto-pagina" : ""}`}
-              >
-                <div className="curso-print-tema-header">
-                  <span className="curso-print-tema-indice">
-                    Tema {String(idx + 1).padStart(2, "0")}
-                    {temaItem.duracion_estimada ? ` · ${temaItem.duracion_estimada}` : ""}
-                  </span>
-                  <h2>{temaItem.titulo}</h2>
-                  {temaItem.descripcion && <p>{temaItem.descripcion}</p>}
-                </div>
-
-                <RenderizadorBloques bloques={temaItem.bloques} />
-              </article>
-            ))}
-          </div>
-        </div>
+        <VistaImpresionCurso
+          pdfCursoRef={pdfCursoRef}
+          curso={curso}
+          temasConBloques={temasConBloques}
+        />
       )}
     </div>
   );

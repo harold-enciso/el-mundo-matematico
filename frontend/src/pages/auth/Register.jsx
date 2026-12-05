@@ -9,6 +9,29 @@ import Seo from "../../components/common/Seo";
 import visible from "../../assets/visible.svg";
 import invisible from "../../assets/invisible.svg";
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@.]+\.[^\s@.]+$/;
+const PASSWORD_REGEX =
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&.#_-])[A-Za-z\d@$!%*?&.#_-]{8,}$/;
+
+function validarDatosRegistro({ correo, contrasena, contrasena2, captchaToken }) {
+  if (!correo.trim() || !contrasena.trim() || !contrasena2.trim()) {
+    return "Completa todos los campos";
+  }
+  if (!EMAIL_REGEX.test(correo)) {
+    return "Ingresa un correo electrónico válido";
+  }
+  if (contrasena !== contrasena2) {
+    return "Las contraseñas no coinciden";
+  }
+  if (!PASSWORD_REGEX.test(contrasena)) {
+    return "La contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula, un número y un carácter especial";
+  }
+  if (!captchaToken) {
+    return "Por favor, espera a que se valide el CAPTCHA";
+  }
+  return "";
+}
+
 export default function Register() {
   const { showLoading, hideLoading } = useContext(ModalContext);
   const { showToast } = useToast();
@@ -28,89 +51,73 @@ export default function Register() {
 
   const [mostrarContrasena, setMostrarContrasena] = useState(false);
   const [mostrarContrasena2, setMostrarContrasena2] = useState(false);
-  const emailRegex = /^[^\s@]+@[^\s@.]+\.[^\s@.]+$/;
-  const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&.#_-])[A-Za-z\d@$!%*?&.#_-]{8,}$/;
   const [aceptaPoliticas, setAceptaPoliticas] = useState(false);
 
   useEffect(() => {
     const redirectParam = searchParams.get("redirect");
-    if (redirectParam && redirectParam.startsWith("/")) {
+    if (redirectParam?.startsWith("/")) {
       localStorage.setItem("post_auth_redirect", redirectParam);
     }
   }, [searchParams]);
 
-  const handleRegister = (e) => {
-    if (e) e.preventDefault();
+  const handleRegister = async (e) => {
+    e?.preventDefault();
 
-    if (!correo.trim() || !contrasena.trim() || !contrasena2.trim()) {
-      showToast("Completa todos los campos", "warning");
+    const errorValidacion = validarDatosRegistro({
+      correo,
+      contrasena,
+      contrasena2,
+      captchaToken,
+    });
+
+    if (errorValidacion) {
+      showToast(errorValidacion, "warning");
       return;
     }
 
-    if (!emailRegex.test(correo)) {
-      showToast("Ingresa un correo electrónico válido", "warning");
-      return;
-    }
-
-    if (contrasena !== contrasena2) {
-      showToast("Las contraseñas no coinciden", "warning");
-      return;
-    }
-
-    if (!passwordRegex.test(contrasena)) {
-      showToast(
-        "La contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula, un número y un carácter especial",
-        "warning"
-      );
-      return;
-    }
-
-    if (!captchaToken) {
-      showToast("Por favor, espera a que se valide el CAPTCHA", "warning");
+    if (!apiUrl) {
+      showToast("Servicio no disponible temporalmente", "error");
       return;
     }
 
     showLoading("Enviando código de verificación a tu correo...");
-    fetch(registerUrl, {
-      method: "POST",
-      headers: {
-        "Content-type": "application/json",
-      },
-      body: JSON.stringify({
-        email: correo.trim().toLowerCase(),
-        password: contrasena,
-        captcha_token: captchaToken,
-      }),
-    })
-      .then((res) => {
-        return res.json().then((data) => {
-          if (!res.ok) {
-            throw data;
-          }
-          return data;
-        });
-      })
-      .then(() => {
-        hideLoading();
-        setVerificadorEnviado(true);
-        showToast("Código de verificación enviado, revisa tu correo", "success");
-      })
-      .catch((err) => {
-        console.log("Err.detail: " + err.detail);
-        hideLoading();
-        if (err.detail === "Email ya registrado") {
-          showToast("Email ya registrado", "error");
-          return;
-        }
-        showToast("Error, email incorrecto o repetido", "error");
-        setCaptchaToken("");
-        setCorreo("");
-        setCorreoTocado(false);
-        setContrasena("");
-        setContrasenaTocada(false);
-        setContrasena2("");
-        setContrasena2Tocada(false);
+    try {
+      const res = await fetch(registerUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: correo.trim().toLowerCase(),
+          password: contrasena,
+          captcha_token: captchaToken,
+        }),
       });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.detail || "Error al registrar la cuenta");
+      }
+
+      hideLoading();
+      setVerificadorEnviado(true);
+      showToast("Código de verificación enviado, revisa tu correo", "success");
+    } catch (err) {
+      hideLoading();
+      if (err?.message === "Email ya registrado") {
+        showToast("Email ya registrado", "error");
+        return;
+      }
+
+      showToast("Error, email incorrecto o repetido", "error");
+      setCaptchaToken("");
+      setCorreo("");
+      setCorreoTocado(false);
+      setContrasena("");
+      setContrasenaTocada(false);
+      setContrasena2("");
+      setContrasena2Tocada(false);
+    }
   };
 
   if (verificadorEnviado) {
@@ -135,7 +142,13 @@ export default function Register() {
   return (
     <div className="fondo-login">
       <Seo title="Registrarse | El Mundo Matemático" noindex />
-      <form className="recuadro-login" onSubmit={handleRegister} autoComplete="off">
+      <form
+        className="recuadro-login"
+        onSubmit={(e) => {
+          void handleRegister(e);
+        }}
+        autoComplete="off"
+      >
         <h1>Registrarse</h1>
         <div className="grupo-input">
           <label htmlFor="email">Correo electrónico</label>
@@ -147,7 +160,13 @@ export default function Register() {
             onChange={(e) => setCorreo(e.target.value)}
             onBlur={() => setCorreoTocado(true)}
           />
-          <span className={correoTocado && correo.length === 0 ? "error-visible" : "error-oculto"}>
+          <span
+            className={
+              correoTocado && correo.length === 0
+                ? "error-visible"
+                : "error-oculto"
+            }
+          >
             Ingrese su correo electrónico
           </span>
         </div>
@@ -168,14 +187,22 @@ export default function Register() {
             <button
               type="button"
               className="btn-toggle-password"
-              onClick={() => setMostrarContrasena(!mostrarContrasena)}
-              aria-label={mostrarContrasena ? "Ocultar contraseña" : "Mostrar contraseña"}
-              tabIndex="-1"
+              onClick={() => setMostrarContrasena((prev) => !prev)}
+              aria-label={
+                mostrarContrasena ? "Ocultar contraseña" : "Mostrar contraseña"
+              }
+              tabIndex={-1}
             >
               <img src={mostrarContrasena ? visible : invisible} alt="" />
             </button>
           </div>
-          <span className={contrasenaTocada && contrasena.length === 0 ? "error-visible" : "error-oculto"}>
+          <span
+            className={
+              contrasenaTocada && contrasena.length === 0
+                ? "error-visible"
+                : "error-oculto"
+            }
+          >
             Ingrese su contraseña
           </span>
 
@@ -194,14 +221,22 @@ export default function Register() {
             <button
               type="button"
               className="btn-toggle-password"
-              onClick={() => setMostrarContrasena2(!mostrarContrasena2)}
-              aria-label={mostrarContrasena2 ? "Ocultar contraseña" : "Mostrar contraseña"}
-              tabIndex="-1"
+              onClick={() => setMostrarContrasena2((prev) => !prev)}
+              aria-label={
+                mostrarContrasena2 ? "Ocultar contraseña" : "Mostrar contraseña"
+              }
+              tabIndex={-1}
             >
               <img src={mostrarContrasena2 ? visible : invisible} alt="" />
             </button>
           </div>
-          <span className={contrasena2Tocada && contrasena2.length === 0 ? "error-visible" : "error-oculto"}>
+          <span
+            className={
+              contrasena2Tocada && contrasena2.length === 0
+                ? "error-visible"
+                : "error-oculto"
+            }
+          >
             Ingrese nuevamente su contraseña
           </span>
         </div>
@@ -226,7 +261,11 @@ export default function Register() {
           </label>
         </div>
 
-        <button type="submit" className="boton-login" disabled={!captchaToken || !aceptaPoliticas}>
+        <button
+          type="submit"
+          className="boton-login"
+          disabled={!captchaToken || !aceptaPoliticas}
+        >
           Regístrate
         </button>
 

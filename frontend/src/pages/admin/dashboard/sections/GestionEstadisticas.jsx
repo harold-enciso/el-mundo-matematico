@@ -11,6 +11,7 @@ import {
   Layers,
 } from "lucide-react";
 import { UserContext } from "../../../../context/UserContext";
+import { IconoCurso } from "../../../../components/common/IconoCurso";
 import "./GestionEstadisticas.css";
 
 const ZONA_HORARIA_APP = "America/Lima";
@@ -256,7 +257,10 @@ export default function GestionEstadisticas() {
                   <div key={curso.curso_id} className="barra-item">
                     <div className="barra-top">
                       <span className="barra-nombre">
-                        {curso.icono_url} {curso.nombre}
+                        <span className="barra-curso-icono">
+                          <IconoCurso valor={curso.icono_url} size={14} />
+                        </span>
+                        <span>{curso.nombre}</span>
                       </span>
                       <span className="barra-numeros">
                         <strong>{curso.completados}</strong> completados /{" "}

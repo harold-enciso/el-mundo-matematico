@@ -15,8 +15,16 @@ export default function GestionUsuarios() {
   const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
+    if (!apiUrl || !user?.token) {
+      setCargando(false);
+      return undefined;
+    }
+
+    const controller = new AbortController();
+
     fetch(`${apiUrl}/users`, {
       method: "GET",
+      signal: controller.signal,
       headers: {
         Authorization: `Bearer ${user.token}`,
         "Content-Type": "application/json",
@@ -24,57 +32,72 @@ export default function GestionUsuarios() {
     })
       .then((res) => (res.ok ? res.json() : []))
       .then((data) => {
-        setUsuarios(data);
-        setCargando(false);
+        setUsuarios(Array.isArray(data) ? data : []);
       })
       .catch((err) => {
-        console.error(err);
+        if (err?.name === "AbortError") return;
         showToast("Error al cargar la lista de usuarios", "error");
-        setCargando(false);
-      });
-  }, [apiUrl, user.token]);
-
-  const handleCambiarRol = (usuarioId, nuevoRol) => {
-    fetch(`${apiUrl}/users/${usuarioId}/role`, {
-      method: "PUT",
-      headers: {
-        Authorization: `Bearer ${user.token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ role: nuevoRol }),
-    })
-      .then(async (res) => {
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.detail || "No se pudo cambiar el rol");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setCargando(false);
         }
-        return res.json();
-      })
-      .then(() => {
-        setUsuarios((prev) =>
-          prev.map((u) => (u.id === usuarioId ? { ...u, role: nuevoRol } : u))
-        );
-        showToast("Rol actualizado con éxito", "success");
-      })
-      .catch((err) => showToast(err.message || "No se pudo cambiar el rol", "error"));
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [apiUrl, user?.token, showToast]);
+
+  const handleCambiarRol = async (usuarioId, nuevoRol) => {
+    if (!apiUrl || !user?.token) return;
+
+    try {
+      const res = await fetch(`${apiUrl}/users/${usuarioId}/role`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${user.token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ role: nuevoRol }),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || "No se pudo cambiar el rol");
+      }
+
+      await res.json();
+      setUsuarios((prev) =>
+        prev.map((u) => (u.id === usuarioId ? { ...u, role: nuevoRol } : u))
+      );
+      showToast("Rol actualizado con éxito", "success");
+    } catch (err) {
+      showToast(err.message || "No se pudo cambiar el rol", "error");
+    }
   };
 
-  const handleEliminarUsuario = (usuarioId) => {
-    fetch(`${apiUrl}/users/${usuarioId}`, {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${user.token}`,
-      },
-    })
-      .then(async (res) => {
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.detail || "Error al eliminar usuario");
-        }
-        setUsuarios((prev) => prev.filter((u) => u.id !== usuarioId));
-        showToast("Usuario eliminado correctamente", "info");
-      })
-      .catch((err) => showToast(err.message || "Error al eliminar usuario", "error"));
+  const handleEliminarUsuario = async (usuarioId) => {
+    if (!apiUrl || !user?.token) return;
+
+    try {
+      const res = await fetch(`${apiUrl}/users/${usuarioId}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${user.token}`,
+        },
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || "Error al eliminar usuario");
+      }
+
+      setUsuarios((prev) => prev.filter((u) => u.id !== usuarioId));
+      showToast("Usuario eliminado correctamente", "info");
+    } catch (err) {
+      showToast(err.message || "Error al eliminar usuario", "error");
+    }
   };
 
   const termino = busqueda.trim().toLowerCase();
@@ -115,11 +138,12 @@ export default function GestionUsuarios() {
           <tbody>
             {usuariosFiltrados.map((u) => {
               const esCuentaPropia = u.id === user?.id;
+              const esAdmin = u.role === "admin";
               const nombreMostrado = u.first_name
-                ? `${u.first_name} ${u.last_name || ""}`
+                ? `${u.first_name} ${u.last_name || ""}`.trim()
                 : "Sin nombre";
-              const rolDestino = u.role === "admin" ? "user" : "admin";
-              const etiquetaRolDestino = u.role === "admin" ? "usuario" : "admin";
+              const rolDestino = esAdmin ? "user" : "admin";
+              const etiquetaRolDestino = esAdmin ? "usuario" : "admin";
 
               return (
                 <tr key={u.id}>
@@ -131,18 +155,22 @@ export default function GestionUsuarios() {
                   </td>
                   <td>{u.email}</td>
                   <td>
-                    <span className={`badge-estado ${u.verified ? "verificado" : "pendiente"}`}>
+                    <span
+                      className={`badge-estado ${u.verified ? "verificado" : "pendiente"}`}
+                    >
                       {u.verified ? "Verificado" : "Pendiente"}
                     </span>
                   </td>
                   <td>
-                    <span className={`badge-rol ${u.role === "admin" ? "admin" : "user"}`}>
+                    <span className={`badge-rol ${esAdmin ? "admin" : "user"}`}>
                       {u.role}
                     </span>
                   </td>
                   <td>
                     {esCuentaPropia ? (
-                      <span className="etiqueta-cuenta-propia">Tú (Sesión actual)</span>
+                      <span className="etiqueta-cuenta-propia">
+                        Tú (Sesión actual)
+                      </span>
                     ) : (
                       <div className="acciones-celda">
                         <button
@@ -152,11 +180,13 @@ export default function GestionUsuarios() {
                             showModal({
                               title: "Cambiar Rol",
                               message: `¿Deseas cambiar el rol de ${u.email} a ${etiquetaRolDestino}?`,
-                              onConfirm: () => handleCambiarRol(u.id, rolDestino),
+                              onConfirm: () => {
+                                void handleCambiarRol(u.id, rolDestino);
+                              },
                             })
                           }
                         >
-                          {u.role === "admin" ? "Hacer Usuario" : "Hacer Admin"}
+                          {esAdmin ? "Hacer Usuario" : "Hacer Admin"}
                         </button>
 
                         <button
@@ -166,7 +196,9 @@ export default function GestionUsuarios() {
                             showModal({
                               title: "Eliminar Usuario",
                               message: `¿Estás seguro de eliminar la cuenta de ${u.email}? Esta acción no se puede deshacer.`,
-                              onConfirm: () => handleEliminarUsuario(u.id),
+                              onConfirm: () => {
+                                void handleEliminarUsuario(u.id);
+                              },
                             })
                           }
                         >
@@ -196,6 +228,7 @@ export default function GestionUsuarios() {
           type="text"
           className="buscador-usuarios-input"
           placeholder="Buscar por correo, usuario o nombre..."
+          aria-label="Buscar por correo, usuario o nombre"
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
         />

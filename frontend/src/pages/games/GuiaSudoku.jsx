@@ -78,6 +78,7 @@ export default function GuiaSudoku() {
   useEffect(() => {
     if (!abierta) return undefined;
 
+    const overflowPrevio = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     const manejarEscape = (e) => {
@@ -88,7 +89,7 @@ export default function GuiaSudoku() {
 
     document.addEventListener("keydown", manejarEscape);
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = overflowPrevio;
       document.removeEventListener("keydown", manejarEscape);
     };
   }, [abierta, cerrarGuia]);
@@ -107,17 +108,11 @@ export default function GuiaSudoku() {
 
       {abierta &&
         createPortal(
-          <div
-            className="sudoku-guia-backdrop"
-            onClick={cerrarGuia}
-            role="presentation"
-          >
-            <div
+          <div className="sudoku-guia-backdrop">
+            <dialog
+              open
               className="sudoku-guia-panel"
-              role="dialog"
-              aria-modal="true"
               aria-labelledby="sudoku-guia-titulo"
-              onClick={(e) => e.stopPropagation()}
             >
               <div className="sudoku-guia-header">
                 <div className="sudoku-guia-titulo-grupo">
@@ -146,15 +141,13 @@ export default function GuiaSudoku() {
 
               <div
                 className="sudoku-guia-tabs"
-                role="tablist"
                 aria-label="Secciones de la guía"
               >
                 {TABS_GUIA.map(({ id, etiqueta, Icono }) => (
                   <button
                     key={id}
                     type="button"
-                    role="tab"
-                    aria-selected={tabActiva === id}
+                    aria-pressed={tabActiva === id}
                     className={`sudoku-guia-tab ${
                       tabActiva === id ? "activa" : ""
                     }`}
@@ -169,17 +162,19 @@ export default function GuiaSudoku() {
               <div className="sudoku-guia-cuerpo">
                 {tabActiva === "interfaz" ? (
                   <div className="sudoku-guia-lista">
-                    {SECCIONES_INTERFAZ.map(({ id, Icono, titulo, descripcion }) => (
-                      <div key={id} className="sudoku-guia-item">
-                        <span className="sudoku-guia-item-icono">
-                          <Icono size={16} />
-                        </span>
-                        <div className="sudoku-guia-item-texto">
-                          <h3>{titulo}</h3>
-                          <p>{descripcion}</p>
+                    {SECCIONES_INTERFAZ.map(
+                      ({ id, Icono, titulo, descripcion }) => (
+                        <div key={id} className="sudoku-guia-item">
+                          <span className="sudoku-guia-item-icono">
+                            <Icono size={16} />
+                          </span>
+                          <div className="sudoku-guia-item-texto">
+                            <h3>{titulo}</h3>
+                            <p>{descripcion}</p>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      )
+                    )}
                   </div>
                 ) : (
                   <div className="sudoku-guia-lista">
@@ -207,7 +202,7 @@ export default function GuiaSudoku() {
                   ¡Entendido, a jugar!
                 </button>
               </div>
-            </div>
+            </dialog>
           </div>,
           document.body
         )}

@@ -1,3 +1,4 @@
+
 .legal-page {
   width: 100%;
   min-height: calc(100vh - 72px);
@@ -87,7 +88,7 @@
 }
 
 .legal-grid.con-indice {
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: 265px 1fr;
 }
 
 /* Índice lateral */
@@ -116,6 +117,38 @@
   padding: 0 0.5rem 0.75rem;
   margin-bottom: 0.5rem;
   border-bottom: 1px solid #f1f5f9;
+}
+
+.legal-toc-toggle-movil {
+  display: none;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: transparent;
+  border: none;
+  padding: 0.25rem 0.35rem;
+  color: #1e293b;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.legal-toc-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #6d07cc;
+}
+
+.legal-toc-chevron {
+  color: #64748b;
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+
+.legal-toc-chevron.rotado {
+  transform: rotate(180deg);
 }
 
 .legal-toc-nav {
@@ -154,7 +187,7 @@
   background-color: #f3e8ff;
   border-left-color: #6d07cc;
   color: #6d07cc;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 /* Tarjeta del documento */
@@ -167,8 +200,9 @@
   box-sizing: border-box;
 }
 
-/* Tipografía del contenido venido de BD */
+/* Tipografía y ancho óptimo de lectura (max-w-prose) */
 .legal-prose {
+  max-width: 66ch;
   font-size: 0.98rem;
   line-height: 1.75;
   color: #334155;
@@ -237,6 +271,43 @@
   color: #5b06ad;
 }
 
+/* Pie discreto del documento */
+.legal-card-footer {
+  max-width: 66ch;
+  margin-top: 2.5rem;
+  padding-top: 1.35rem;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.legal-footer-link,
+.legal-footer-top-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #64748b;
+  text-decoration: none;
+  background: transparent;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.5rem 0.9rem;
+  cursor: pointer;
+  transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.legal-footer-link:hover,
+.legal-footer-top-btn:hover {
+  color: #6d07cc;
+  border-color: #d8b4fe;
+  background-color: #faf5ff;
+}
+
 /* Estados de carga y error */
 .legal-estado {
   display: flex;
@@ -293,10 +364,34 @@
 @media (max-width: 860px) {
   .legal-grid.con-indice {
     grid-template-columns: 1fr;
+    gap: 1.15rem;
   }
 
   .legal-toc {
     position: static;
+  }
+
+  .legal-toc-card {
+    padding: 0.85rem 1rem;
+  }
+
+  .legal-toc-header {
+    display: none;
+  }
+
+  .legal-toc-toggle-movil {
+    display: flex;
+  }
+
+  .legal-toc-nav {
+    display: none;
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #f1f5f9;
+  }
+
+  .legal-toc-nav.abierto-movil {
+    display: flex;
   }
 
   .legal-card {
