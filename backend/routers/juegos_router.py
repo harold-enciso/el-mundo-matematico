@@ -13,6 +13,7 @@ from services.juegos_service import (
     eliminar_puntaje_usuario,
     guardar_puntaje_usuario,
     listar_puntajes_usuario,
+    obtener_dashboard_juegos_usuario,
     obtener_limite_slots,
     obtener_resumen_juegos_usuario,
 )
@@ -26,6 +27,14 @@ def obtener_resumen_mis_juegos(
     current_user: User = Depends(get_current_user),
 ):
     return {"resumen": obtener_resumen_juegos_usuario(db, current_user)}
+
+
+@router.get("/dashboard")
+def obtener_dashboard_mis_juegos(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return obtener_dashboard_juegos_usuario(db, current_user)
 
 
 @router.get("/puntajes/{juego_id}", response_model=HistorialPuntajesJuegoResponse)

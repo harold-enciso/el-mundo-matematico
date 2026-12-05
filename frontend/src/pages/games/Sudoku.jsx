@@ -13,6 +13,8 @@ import {
   Play,
   Trophy,
   Trash2,
+  Sparkles,
+  LogOut,
 } from "lucide-react";
 import { UserContext } from "../../context/UserContext";
 import { useToast } from "../../context/useToast";
@@ -29,9 +31,55 @@ import "./Sudoku.css";
 
 const JUEGO_ID = "sudoku";
 const STORAGE_KEY = "emm_sudoku_partidas_v2";
+const LOCAL_RECORDS_KEY = "emm_juegos_records_locales_v1";
 const MAX_ERRORES = 3;
 const MAX_PISTAS = 3;
+const EXPIRACION_PARTIDA_MS = 24 * 60 * 60 * 1000; // 24 horas de inactividad
 const CLAVES_DIFICULTAD = Object.keys(DIFICULTADES_SUDOKU);
+
+const DESCRIPCIONES_DIFICULTAD = {
+  facil: {
+    etiqueta: "Más pistas iniciales",
+    detalle:
+      "Tablero con abundantes números revelados. Ideal para calentar o practicar descarte directo por fila, columna y caja 3×3.",
+  },
+  medio: {
+    etiqueta: "Equilibrio lógico",
+    detalle:
+      "Menos casillas resueltas de inicio. Requerirá combinar varias regiones y apoyarte en Notas para deducir candidatos.",
+  },
+  dificil: {
+    etiqueta: "Pocos datos iniciales",
+    detalle:
+      "Pistas mínimas en el tablero. Exige cadenas de deducción profunda, análisis de pares ocultos y máxima precisión.",
+  },
+};
+
+function actualizarRecordLocalJuego(juegoId, datosVictoria) {
+  try {
+    const crudo = localStorage.getItem(LOCAL_RECORDS_KEY);
+    const actual = crudo ? JSON.parse(crudo) : {};
+    const previo = actual?.[juegoId];
+    const esMejor =
+      !previo ||
+      datosVictoria.puntaje > (previo.mejor_puntaje || 0) ||
+      (datosVictoria.puntaje === previo.mejor_puntaje &&
+        datosVictoria.tiempoSegundos <
+          (previo.mejor_tiempo_segundos ?? Infinity));
+
+    if (esMejor) {
+      actual[juegoId] = {
+        mejor_puntaje: datosVictoria.puntaje,
+        mejor_tiempo_segundos: datosVictoria.tiempoSegundos,
+        dificultad: datosVictoria.dificultad,
+        actualizado_en: new Date().toISOString(),
+      };
+      localStorage.setItem(LOCAL_RECORDS_KEY, JSON.stringify(actual));
+    }
+  } catch {
+    // Ignorar si localStorage no está disponible
+  }
+}
 
 function crearSlotPartida(dificultadClave) {
   const generada = generarPartidaSudoku(dificultadClave);
@@ -44,6 +92,14 @@ function crearSlotPartida(dificultadClave) {
     pistasUsadas: 0,
     tiempoSegundos: 0,
   };
+}
+
+function crearMapaPartidasLimpias() {
+  const partidas = {};
+  for (const clave of CLAVES_DIFICULTAD) {
+    partidas[clave] = crearSlotPartida(clave);
+  }
+  return partidas;
 }
 
 function esSlotValido(slot) {
@@ -85,6 +141,38 @@ function tieneProgresoEnSlot(slot) {
   return false;
 }
 
+function reconstruirSlotGuardado(candidato, clave) {
+  const valido =
+    esSlotValido(candidato) &&
+    (candidato.errores || 0) < MAX_ERRORES &&
+    !esTableroResuelto(candidato.tablero, candidato.solucion);
+
+  if (!valido) {
+    return crearSlotPartida(clave);
+  }
+
+  return {
+    solucion: candidato.solucion,
+    inicial: candidato.inicial,
+    tablero: candidato.tablero,
+    notas:
+      candidato.notas ||
+      Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => [])),
+    errores: candidato.errores || 0,
+    pistasUsadas: candidato.pistasUsadas || 0,
+    tiempoSegundos: candidato.tiempoSegundos || 0,
+  };
+}
+
+function estaSesionExpirada(guardado) {
+  if (!guardado) return true;
+  const ultimaActividad = Number(guardado.ultimaActividad);
+  if (!Number.isFinite(ultimaActividad) || ultimaActividad <= 0) {
+    return true;
+  }
+  return Date.now() - ultimaActividad > EXPIRACION_PARTIDA_MS;
+}
+
 function cargarEstadoInicialSudoku() {
   let guardado = null;
   try {
@@ -96,34 +184,40 @@ function cargarEstadoInicialSudoku() {
     guardado = null;
   }
 
+  if (estaSesionExpirada(guardado)) {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignorar error de almacenamiento
+    }
+    return {
+      dificultadActiva: "medio",
+      partidas: crearMapaPartidasLimpias(),
+      requiereSeleccionInicial: true,
+    };
+  }
+
   const dificultadActiva = DIFICULTADES_SUDOKU[guardado?.dificultadActiva]
     ? guardado.dificultadActiva
     : "medio";
 
   const partidas = {};
   for (const clave of CLAVES_DIFICULTAD) {
-    const candidato = guardado?.partidas?.[clave];
-    const valido =
-      esSlotValido(candidato) &&
-      (candidato.errores || 0) < MAX_ERRORES &&
-      !esTableroResuelto(candidato.tablero, candidato.solucion);
-
-    partidas[clave] = valido
-      ? {
-          solucion: candidato.solucion,
-          inicial: candidato.inicial,
-          tablero: candidato.tablero,
-          notas:
-            candidato.notas ||
-            Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => [])),
-          errores: candidato.errores || 0,
-          pistasUsadas: candidato.pistasUsadas || 0,
-          tiempoSegundos: candidato.tiempoSegundos || 0,
-        }
-      : crearSlotPartida(clave);
+    partidas[clave] = reconstruirSlotGuardado(
+      guardado?.partidas?.[clave],
+      clave
+    );
   }
 
-  return { dificultadActiva, partidas };
+  const yaEligioAntes =
+    Boolean(guardado?.dificultadElegidaInicial) ||
+    CLAVES_DIFICULTAD.some((clave) => tieneProgresoEnSlot(partidas[clave]));
+
+  return {
+    dificultadActiva,
+    partidas,
+    requiereSeleccionInicial: !yaEligioAntes,
+  };
 }
 
 function formatearFechaRegistro(isoString) {
@@ -142,6 +236,68 @@ function formatearFechaRegistro(isoString) {
   }
 }
 
+function SelectorDificultadInicial({
+  dificultadSeleccionada,
+  onSeleccionar,
+  onConfirmar,
+}) {
+  return (
+    <div
+      className="sudoku-inicio-overlay"
+      role="region"
+      aria-label="Elegir dificultad inicial"
+    >
+      <div className="sudoku-inicio-header">
+        <span className="sudoku-inicio-badge">
+          <Sparkles size={13} />
+          <span>Nueva sesión</span>
+        </span>
+        <h3>Elige tu nivel para comenzar</h3>
+        <p>
+          El reloj empezará en 00:00 al iniciar. Luego podrás cambiar de
+          dificultad cuando quieras.
+        </p>
+      </div>
+
+      <div className="sudoku-inicio-opciones">
+        {Object.values(DIFICULTADES_SUDOKU).map((dif) => {
+          const info = DESCRIPCIONES_DIFICULTAD[dif.clave] || {
+            etiqueta: "",
+            detalle: "",
+          };
+          const seleccionada = dificultadSeleccionada === dif.clave;
+
+          return (
+            <button
+              key={dif.clave}
+              type="button"
+              className={`sudoku-inicio-opcion ${
+                seleccionada ? "seleccionada" : ""
+              }`}
+              onClick={() => onSeleccionar(dif.clave)}
+              aria-pressed={seleccionada}
+            >
+              <div className="sudoku-inicio-opcion-top">
+                <strong>{dif.nombre}</strong>
+                {info.etiqueta && <span>{info.etiqueta}</span>}
+              </div>
+              <p>{info.detalle}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      <button
+        type="button"
+        className="sudoku-btn-overlay sudoku-inicio-confirmar"
+        onClick={onConfirmar}
+      >
+        Comenzar en {DIFICULTADES_SUDOKU[dificultadSeleccionada]?.nombre}
+      </button>
+    </div>
+  );
+}
+
 export default function Sudoku() {
   const { user } = useContext(UserContext);
   const { showToast } = useToast();
@@ -153,6 +309,12 @@ export default function Sudoku() {
   const [dificultad, setDificultad] = useState(estadoInicial.dificultadActiva);
   const [partidasPorDificultad, setPartidasPorDificultad] = useState(
     estadoInicial.partidas
+  );
+  const [seleccionInicialPendiente, setSeleccionInicialPendiente] = useState(
+    estadoInicial.requiereSeleccionInicial
+  );
+  const [dificultadPreseleccionada, setDificultadPreseleccionada] = useState(
+    estadoInicial.dificultadActiva
   );
 
   const [celdaActiva, setCeldaActiva] = useState(null);
@@ -179,7 +341,11 @@ export default function Sudoku() {
     tiempoSegundos,
   } = partidaActual;
 
-  const controlesBloqueados = pausado || juegoTerminado || Boolean(victoriaData);
+  const controlesBloqueados =
+    seleccionInicialPendiente ||
+    pausado ||
+    juegoTerminado ||
+    Boolean(victoriaData);
 
   const actualizarSlotActual = useCallback(
     (actualizador) => {
@@ -226,6 +392,8 @@ export default function Sudoku() {
   }, [controlesBloqueados, actualizarSlotActual]);
 
   useEffect(() => {
+    if (seleccionInicialPendiente) return;
+
     try {
       const partidasParaGuardar = {};
       for (const clave of CLAVES_DIFICULTAD) {
@@ -240,14 +408,74 @@ export default function Sudoku() {
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
+          dificultadElegidaInicial: true,
           dificultadActiva: dificultad,
+          ultimaActividad: Date.now(),
           partidas: partidasParaGuardar,
         })
       );
     } catch {
       // Ignorar si el almacenamiento local está lleno
     }
-  }, [dificultad, partidasPorDificultad, juegoTerminado, victoriaData]);
+  }, [
+    seleccionInicialPendiente,
+    dificultad,
+    partidasPorDificultad,
+    juegoTerminado,
+    victoriaData,
+  ]);
+
+  const handleConfirmarSeleccionInicial = () => {
+    const elegida = DIFICULTADES_SUDOKU[dificultadPreseleccionada]
+      ? dificultadPreseleccionada
+      : "medio";
+
+    setPartidasPorDificultad((prev) => ({
+      ...prev,
+      [elegida]: {
+        ...prev[elegida],
+        tiempoSegundos: 0,
+      },
+    }));
+    setDificultad(elegida);
+    setSeleccionInicialPendiente(false);
+    setCeldaActiva(null);
+  };
+
+  const finalizarSesionPartida = useCallback(() => {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignorar error de almacenamiento
+    }
+
+    setPartidasPorDificultad(crearMapaPartidasLimpias());
+    setDificultadPreseleccionada(dificultad);
+    setSeleccionInicialPendiente(true);
+    setCeldaActiva(null);
+    setModoNotas(false);
+    setPausado(false);
+    setJuegoTerminado(false);
+    setVictoriaData(null);
+  }, [dificultad]);
+
+  const handleSolicitarSalirPartida = () => {
+    const hayAvance = CLAVES_DIFICULTAD.some((clave) =>
+      tieneProgresoEnSlot(partidasPorDificultad[clave])
+    );
+
+    if (hayAvance) {
+      showModal({
+        title: "Finalizar partida",
+        message:
+          "Se borrará el progreso actual de los tableros en curso y volverás a la pantalla de inicio para elegir dificultad. ¿Deseas continuar?",
+        onConfirm: finalizarSesionPartida,
+      });
+      return;
+    }
+
+    finalizarSesionPartida();
+  };
 
   const reiniciarTableroEnDificultad = useCallback((dificultadObjetivo) => {
     const dif = dificultadObjetivo || "medio";
@@ -263,6 +491,11 @@ export default function Sudoku() {
   }, []);
 
   const handleCambiarDificultad = (nuevaDificultad) => {
+    if (seleccionInicialPendiente) {
+      setDificultadPreseleccionada(nuevaDificultad);
+      return;
+    }
+
     if (nuevaDificultad === dificultad) return;
 
     if (juegoTerminado || victoriaData) {
@@ -306,16 +539,22 @@ export default function Sudoku() {
         pistasUsadas: pistasActuales,
       });
 
-      setVictoriaData({
+      const resultado = {
         puntaje: puntajeFinal,
         tiempoSegundos: tiempoActual,
         errores: erroresActuales,
         pistasUsadas: pistasActuales,
         dificultad,
         guardado: false,
-      });
+      };
+
+      if (!user?.token) {
+        actualizarRecordLocalJuego(JUEGO_ID, resultado);
+      }
+
+      setVictoriaData(resultado);
     },
-    [dificultad, solucion]
+    [dificultad, solucion, user?.token]
   );
 
   const limpiarNotasRelacionadas = (notasPrevias, fila, col, numero) => {
@@ -590,8 +829,14 @@ export default function Sudoku() {
     });
   }, [victoriaData, puntajesGuardados, limiteSlots]);
 
+  const ocultarNumerosTablero = pausado || seleccionInicialPendiente;
   const valorCeldaActiva =
-    celdaActiva && !pausado ? tablero[celdaActiva[0]][celdaActiva[1]] : 0;
+    celdaActiva && !ocultarNumerosTablero
+      ? tablero[celdaActiva[0]][celdaActiva[1]]
+      : 0;
+  const dificultadEnSelector = seleccionInicialPendiente
+    ? dificultadPreseleccionada
+    : dificultad;
 
   return (
     <div className="sudoku-page-container">
@@ -626,7 +871,7 @@ export default function Sudoku() {
                   key={dif.clave}
                   type="button"
                   className={`sudoku-dif-btn ${
-                    dificultad === dif.clave ? "activo" : ""
+                    dificultadEnSelector === dif.clave ? "activo" : ""
                   }`}
                   onClick={() => handleCambiarDificultad(dif.clave)}
                 >
@@ -664,7 +909,11 @@ export default function Sudoku() {
               type="button"
               className="sudoku-btn-pausa"
               onClick={() => setPausado((prev) => !prev)}
-              disabled={juegoTerminado || Boolean(victoriaData)}
+              disabled={
+                seleccionInicialPendiente ||
+                juegoTerminado ||
+                Boolean(victoriaData)
+              }
             >
               {pausado ? <Play size={14} /> : <Pause size={14} />}
               <span>{pausado ? "Reanudar" : "Pausar"}</span>
@@ -678,11 +927,13 @@ export default function Sudoku() {
                   const esFija = inicial[fIdx][cIdx] !== 0;
                   const esError = valor !== 0 && valor !== solucion[fIdx][cIdx];
                   const esSeleccionada =
+                    !ocultarNumerosTablero &&
                     celdaActiva &&
                     celdaActiva[0] === fIdx &&
                     celdaActiva[1] === cIdx;
 
                   const esRelacionada =
+                    !ocultarNumerosTablero &&
                     celdaActiva &&
                     !esSeleccionada &&
                     (celdaActiva[0] === fIdx ||
@@ -721,37 +972,60 @@ export default function Sudoku() {
                       type="button"
                       className={clases}
                       onClick={() => setCeldaActiva([fIdx, cIdx])}
+                      disabled={ocultarNumerosTablero}
                       aria-label={`Fila ${fIdx + 1}, Columna ${cIdx + 1}`}
                     >
-                      {!pausado && valor !== 0 && valor}
-                      {!pausado && valor === 0 && listaNotas.length > 0 && (
-                        <span className="sudoku-notas-grid">
-                          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-                            <span key={n} className="sudoku-nota-num">
-                              {listaNotas.includes(n) ? n : ""}
-                            </span>
-                          ))}
-                        </span>
-                      )}
+                      {!ocultarNumerosTablero && valor !== 0 && valor}
+                      {!ocultarNumerosTablero &&
+                        valor === 0 &&
+                        listaNotas.length > 0 && (
+                          <span className="sudoku-notas-grid">
+                            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
+                              <span key={n} className="sudoku-nota-num">
+                                {listaNotas.includes(n) ? n : ""}
+                              </span>
+                            ))}
+                          </span>
+                        )}
                     </button>
                   );
                 })
               )}
             </div>
 
-            {pausado && !juegoTerminado && !victoriaData && (
-              <div className="sudoku-overlay-estado">
-                <h3>Juego en pausa</h3>
-                <p>El tiempo está detenido y el tablero oculto.</p>
-                <button
-                  type="button"
-                  className="sudoku-btn-overlay"
-                  onClick={() => setPausado(false)}
-                >
-                  Continuar partida
-                </button>
-              </div>
+            {seleccionInicialPendiente && (
+              <SelectorDificultadInicial
+                dificultadSeleccionada={dificultadPreseleccionada}
+                onSeleccionar={setDificultadPreseleccionada}
+                onConfirmar={handleConfirmarSeleccionInicial}
+              />
             )}
+
+            {!seleccionInicialPendiente &&
+              pausado &&
+              !juegoTerminado &&
+              !victoriaData && (
+                <div className="sudoku-overlay-estado">
+                  <h3>Juego en pausa</h3>
+                  <p>El tiempo está detenido y el tablero oculto.</p>
+                  <div className="sudoku-overlay-acciones">
+                    <button
+                      type="button"
+                      className="sudoku-btn-overlay"
+                      onClick={() => setPausado(false)}
+                    >
+                      Continuar partida
+                    </button>
+                    <button
+                      type="button"
+                      className="sudoku-btn-overlay-secundario"
+                      onClick={handleSolicitarSalirPartida}
+                    >
+                      Finalizar partida
+                    </button>
+                  </div>
+                </div>
+              )}
 
             {juegoTerminado && (
               <div className="sudoku-overlay-estado">
@@ -759,13 +1033,22 @@ export default function Sudoku() {
                 <p>
                   No te preocupes, cada intento mejora tu deducción lógica.
                 </p>
-                <button
-                  type="button"
-                  className="sudoku-btn-overlay"
-                  onClick={() => reiniciarTableroEnDificultad(dificultad)}
-                >
-                  Intentar nuevo tablero
-                </button>
+                <div className="sudoku-overlay-acciones">
+                  <button
+                    type="button"
+                    className="sudoku-btn-overlay"
+                    onClick={() => reiniciarTableroEnDificultad(dificultad)}
+                  >
+                    Intentar nuevo tablero
+                  </button>
+                  <button
+                    type="button"
+                    className="sudoku-btn-overlay-secundario"
+                    onClick={finalizarSesionPartida}
+                  >
+                    Cambiar nivel al inicio
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -815,6 +1098,17 @@ export default function Sudoku() {
                 <RotateCcw size={15} />
                 <span>Nuevo</span>
               </button>
+
+              <button
+                type="button"
+                className="sudoku-tool-btn peligro"
+                onClick={handleSolicitarSalirPartida}
+                disabled={controlesBloqueados}
+                title="Finalizar partida y volver a elegir dificultad"
+              >
+                <LogOut size={15} />
+                <span>Salir</span>
+              </button>
             </div>
 
             <div className="sudoku-teclado-numeros">
@@ -854,8 +1148,8 @@ export default function Sudoku() {
 
           {!user?.token ? (
             <div className="sudoku-records-vacio">
-              Inicia sesión o regístrate gratis para guardar tus mejores puntajes
-              con fecha y hora en tu historial personal.
+              Tu mejor marca local se guarda en este navegador. Inicia sesión o
+              regístrate gratis para sincronizar hasta 3 récords en tu cuenta.
             </div>
           ) : cargandoRecords ? (
             <div className="sudoku-records-vacio">Cargando historial...</div>
@@ -980,6 +1274,13 @@ export default function Sudoku() {
                       >
                         Jugar otra partida
                       </button>
+                      <button
+                        type="button"
+                        className="sudoku-btn-descartar"
+                        onClick={finalizarSesionPartida}
+                      >
+                        Finalizar sesión
+                      </button>
                     </div>
                   </>
                 )}
@@ -987,8 +1288,8 @@ export default function Sudoku() {
             ) : (
               <>
                 <p className="sudoku-modal-mensaje">
-                  Inicia sesión o regístrate para guardar hasta 3 récords
-                  personales con fecha y hora.
+                  Tu récord quedó guardado en este navegador. Inicia sesión si
+                  quieres sincronizar hasta 3 récords en tu cuenta.
                 </p>
                 <div className="sudoku-modal-acciones">
                   <Link

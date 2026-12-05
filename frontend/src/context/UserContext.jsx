@@ -3,6 +3,14 @@ import { useToast } from "./useToast";
 
 export const UserContext = createContext();
 
+const PREFIJOS_RUTAS_PRIVADAS = ["/dashboard", "/admin/dashboard", "/perfil"];
+
+export function esRutaPrivada(pathname = "") {
+  return PREFIJOS_RUTAS_PRIVADAS.some(
+    (prefijo) => pathname === prefijo || pathname.startsWith(`${prefijo}/`)
+  );
+}
+
 function obtenerExpiracionMs(token) {
   if (!token) return null;
   try {
@@ -33,17 +41,22 @@ export function UserProvider({ children }) {
     if (expiracionEnCursoRef.current) return;
     expiracionEnCursoRef.current = true;
 
-    const rutaActual = window.location.pathname + window.location.search;
-    if (rutaActual !== "/login" && rutaActual !== "/register") {
+    const pathnameActual = window.location.pathname;
+    const rutaActual = pathnameActual + window.location.search;
+    const requiereRedireccion = esRutaPrivada(pathnameActual);
+
+    if (requiereRedireccion) {
       localStorage.setItem("redirectAfterLogin", rutaActual);
     }
 
     logout();
     showToast("Tu sesión ha expirado. Inicia sesión nuevamente.", "warning");
 
-    setTimeout(() => {
-      window.location.href = "/login";
-    }, 600);
+    if (requiereRedireccion) {
+      setTimeout(() => {
+        window.location.href = "/login";
+      }, 600);
+    }
   }, [logout, showToast]);
 
   // Reinicia el bloqueo cuando el usuario vuelve a iniciar sesión

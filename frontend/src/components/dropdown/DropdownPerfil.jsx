@@ -1,6 +1,6 @@
 import "./Dropdown.css";
 import { useState, useEffect, useRef, useContext } from "react";
-import { UserContext } from "../../context/UserContext";
+import { UserContext, esRutaPrivada } from "../../context/UserContext";
 import { SidebarContext } from "../../context/SidebarContext";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import {
@@ -22,7 +22,7 @@ export default function DropdownPerfil() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const { user, cargando, setUser } = useContext(UserContext);
+  const { user, cargando, logout } = useContext(UserContext);
   const sidebarCtx = useContext(SidebarContext);
 
   const handleClose = () => {
@@ -53,12 +53,13 @@ export default function DropdownPerfil() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [open]);
 
-  const logout = () => {
+  const handleCerrarSesion = () => {
     handleClose();
-    localStorage.removeItem("token");
-    setUser(null);
+    logout();
     showToast("Sesión cerrada", "info");
-    navigate("/login");
+    if (esRutaPrivada(location.pathname)) {
+      navigate("/login");
+    }
   };
 
   if (cargando || !user) return null;
@@ -136,7 +137,7 @@ export default function DropdownPerfil() {
           <hr className="linea" />
 
           {/* 3. Acción de cierre */}
-          <button type="button" onClick={logout} className="perfil-btn rojo">
+          <button type="button" onClick={handleCerrarSesion} className="perfil-btn rojo">
             <LogOut size={16} />
             <span>Cerrar Sesión</span>
           </button>

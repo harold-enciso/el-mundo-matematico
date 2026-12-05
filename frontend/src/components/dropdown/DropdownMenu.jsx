@@ -1,16 +1,17 @@
 import "./Dropdown.css";
 import { Menu, X, ChevronRight } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useState, useEffect, useContext, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { UserContext } from "../../context/UserContext";
+import { UserContext, esRutaPrivada } from "../../context/UserContext";
 import { useToast } from "../../context/useToast";
 
 export default function DropdownMenu({ navLinks = [] }) {
   const [open, setOpen] = useState(false);
-  const { user, setUser } = useContext(UserContext);
+  const { user, logout } = useContext(UserContext);
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleClose = useCallback(() => setOpen(false), []);
   const toggleMenu = () => setOpen((prev) => !prev);
@@ -35,10 +36,11 @@ export default function DropdownMenu({ navLinks = [] }) {
 
   const handleLogout = () => {
     handleClose();
-    localStorage.removeItem("token");
-    setUser(null);
+    logout();
     showToast("Sesión cerrada", "info");
-    navigate("/login");
+    if (esRutaPrivada(location.pathname)) {
+      navigate("/login");
+    }
   };
 
   return (
