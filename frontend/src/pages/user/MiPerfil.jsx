@@ -46,6 +46,21 @@ function normalizarTexto(str) {
     .replaceAll(/[\u0300-\u036f]/g, "");
 }
 
+function sanitizarCampoPerfil(valor, maxLen = 120) {
+  if (valor === null || valor === undefined) return null;
+  return String(valor).replaceAll(/[<>]/g, "").trim().slice(0, maxLen);
+}
+
+function sanitizarRespuestaPerfil(data) {
+  return {
+    username: sanitizarCampoPerfil(data?.username, 100),
+    first_name: sanitizarCampoPerfil(data?.first_name, 120),
+    last_name: sanitizarCampoPerfil(data?.last_name, 120),
+    birth_date: sanitizarCampoPerfil(data?.birth_date, 20),
+    country: sanitizarCampoPerfil(data?.country, 100),
+  };
+}
+
 function filtrarPaisesSugeridos(paisActual) {
   const textoBusqueda = normalizarTexto(paisActual || "");
   return PAISES.filter((pais) =>
@@ -78,9 +93,9 @@ async function enviarActualizacionPerfil(meUrl, token, copiaUser) {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw data;
+    throw new Error("No se pudieron actualizar los datos del perfil");
   }
-  return data;
+  return sanitizarRespuestaPerfil(data);
 }
 
 function parsearFechaNacimiento(birthDate) {
@@ -194,24 +209,19 @@ export default function MiPerfil() {
 
   const handleUpdate = async () => {
     try {
-      const data = await enviarActualizacionPerfil(
+      const perfilSanitizado = await enviarActualizacionPerfil(
         meUrl,
         user.token,
         copiaUser
       );
       setUser((prevUser) => ({
         ...prevUser,
-        username: data.username,
-        first_name: data.first_name,
-        last_name: data.last_name,
-        birth_date: data.birth_date,
-        country: data.country,
+        ...perfilSanitizado,
       }));
       setEditable(false);
       setMostrarSugerenciasPais(false);
       showToast("Tus datos han sido actualizados correctamente", "success");
-    } catch (err) {
-      console.error(err);
+    } catch {
       showToast("Ocurrió un error al actualizar tus datos", "error");
     }
   };

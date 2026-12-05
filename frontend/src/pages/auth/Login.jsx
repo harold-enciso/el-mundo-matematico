@@ -10,7 +10,8 @@ import visible from "../../assets/visible.svg";
 import invisible from "../../assets/invisible.svg";
 
 const RUTA_INTERNA_REGEX = /^\/(?!\/)[a-zA-Z0-9\-_/?=&%]{1,512}$/;
-const JWT_TOKEN_REGEX = /^[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+$/;
+const JWT_TOKEN_REGEX =
+  /^([A-Za-z0-9-_]+)\.([A-Za-z0-9-_]+)\.([A-Za-z0-9-_]+)$/;
 
 function esCorreoValido(valor) {
   const limpio = valor.trim();
@@ -43,7 +44,28 @@ function sanitizarTokenJwt(tokenCrudo) {
     return null;
   }
   const coincide = JWT_TOKEN_REGEX.exec(tokenCrudo.trim());
-  return coincide ? coincide[0] : null;
+  if (!coincide) return null;
+  return `${coincide[1]}.${coincide[2]}.${coincide[3]}`;
+}
+
+function sanitizarTextoCorto(valor, maxLen = 200) {
+  if (valor === null || valor === undefined) return null;
+  return String(valor).replaceAll(/[<>]/g, "").trim().slice(0, maxLen);
+}
+
+function sanitizarUsuarioLogin(data, tokenSeguro) {
+  return {
+    token: tokenSeguro,
+    id: Number.isFinite(Number(data?.id)) ? Number(data.id) : null,
+    email: sanitizarTextoCorto(data?.email, 254),
+    username: sanitizarTextoCorto(data?.username, 100),
+    role: data?.role === "admin" ? "admin" : "student",
+    first_name: sanitizarTextoCorto(data?.first_name, 120),
+    last_name: sanitizarTextoCorto(data?.last_name, 120),
+    birth_date: sanitizarTextoCorto(data?.birth_date, 20),
+    country: sanitizarTextoCorto(data?.country, 100),
+    verified: Boolean(data?.verified),
+  };
 }
 
 function obtenerMensajeErrorLogin(err) {
@@ -142,22 +164,12 @@ export default function Login() {
       throw new Error("Token de autenticación inválido");
     }
 
+    const usuarioSanitizado = sanitizarUsuarioLogin(data, tokenSeguro);
     localStorage.setItem("token", tokenSeguro);
-    setUser({
-      token: tokenSeguro,
-      id: data.id,
-      email: data.email,
-      username: data.username,
-      role: data.role,
-      first_name: data.first_name,
-      last_name: data.last_name,
-      birth_date: data.birth_date,
-      country: data.country,
-      verified: data.verified,
-    });
+    setUser(usuarioSanitizado);
     hideLoading();
     showToast("Login exitoso", "success");
-    redirigirPostLogin(data.role);
+    redirigirPostLogin(usuarioSanitizado.role);
   };
 
   const handleLogin = async (e) => {
