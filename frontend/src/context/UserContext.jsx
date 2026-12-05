@@ -11,6 +11,8 @@ import { useToast } from "./useToast";
 export const UserContext = createContext(null);
 
 const PREFIJOS_RUTAS_PRIVADAS = ["/dashboard", "/admin/dashboard", "/perfil"];
+const RUTA_REDIRECCION_REGEX = /^\/(?!\/)[a-zA-Z0-9\-_/?=&%]{1,512}$/;
+const JWT_ESTRICto_REGEX = /^[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+$/;
 const MENSAJE_SESION_EXPIRADA =
   "Tu sesión ha expirado. Inicia sesión nuevamente.";
 
@@ -18,6 +20,30 @@ export function esRutaPrivada(pathname = "") {
   return PREFIJOS_RUTAS_PRIVADAS.some(
     (prefijo) => pathname === prefijo || pathname.startsWith(`${prefijo}/`)
   );
+}
+
+function sanitizarRutaLocal(rutaCruda) {
+  if (typeof rutaCruda !== "string") return null;
+  const coincide = RUTA_REDIRECCION_REGEX.exec(rutaCruda.trim());
+  if (!coincide) return null;
+  try {
+    const url = new URL(coincide[0], globalThis.location.origin);
+    if (url.origin !== globalThis.location.origin) return null;
+    const rutaNormalizada = `${url.pathname}${url.search}`;
+    const validada = RUTA_REDIRECCION_REGEX.exec(rutaNormalizada);
+    return validada ? validada[0] : null;
+  } catch {
+    return null;
+  }
+}
+
+function extraerTokenAlmacenado() {
+  const tokenCrudo = localStorage.getItem("token");
+  if (typeof tokenCrudo !== "string" || tokenCrudo.length > 2048) {
+    return null;
+  }
+  const coincide = JWT_ESTRICto_REGEX.exec(tokenCrudo.trim());
+  return coincide ? coincide[0] : null;
 }
 
 function obtenerExpiracionMs(token) {
@@ -52,6 +78,53 @@ async function obtenerUsuarioActual(meUrl, token, signal) {
   return { noAutorizado: false, userData };
 }
 
+async function restaurarSesionDesdeApi({
+  meUrl,
+  token,
+  signal,
+  setUser,
+  setCargando,
+  showToast,
+}) {
+  try {
+    const { noAutorizado, userData } = await obtenerUsuarioActual(
+      meUrl,
+      token,
+      signal
+    );
+
+    if (noAutorizado) {
+      localStorage.removeItem("token");
+      setUser(null);
+      showToast(MENSAJE_SESION_EXPIRADA, "warning");
+      return;
+    }
+
+    if (!userData) return;
+
+    setUser({
+      token,
+      id: userData.id,
+      email: userData.email,
+      username: userData.username,
+      role: userData.role,
+      first_name: userData.first_name,
+      last_name: userData.last_name,
+      birth_date: userData.birth_date,
+      country: userData.country,
+      verified: userData.verified,
+    });
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      return;
+    }
+  } finally {
+    if (!signal.aborted) {
+      setCargando(false);
+    }
+  }
+}
+
 export function UserProvider({ children }) {
   const [user, setUser] = useState(null);
   const [cargando, setCargando] = useState(true);
@@ -71,11 +144,15 @@ export function UserProvider({ children }) {
     expiracionEnCursoRef.current = true;
 
     const pathnameActual = globalThis.location.pathname;
-    const rutaActual = pathnameActual + globalThis.location.search;
     const requiereRedireccion = esRutaPrivada(pathnameActual);
 
     if (requiereRedireccion) {
-      localStorage.setItem("redirectAfterLogin", rutaActual);
+      const rutaSegura = sanitizarRutaLocal(
+        `${pathnameActual}${globalThis.location.search}`
+      );
+      if (rutaSegura) {
+        localStorage.setItem("redirectAfterLogin", rutaSegura);
+      }
     }
 
     logout();
@@ -95,8 +172,9 @@ export function UserProvider({ children }) {
   }, [user?.token]);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
+    const token = extraerTokenAlmacenado();
     if (!token) {
+      localStorage.removeItem("token");
       setUser(null);
       setCargando(false);
       return undefined;
@@ -113,47 +191,14 @@ export function UserProvider({ children }) {
 
     const controller = new AbortController();
 
-    const validarSesionInicial = async () => {
-      try {
-        const { noAutorizado, userData } = await obtenerUsuarioActual(
-          meUrl,
-          token,
-          controller.signal
-        );
-
-        if (noAutorizado) {
-          localStorage.removeItem("token");
-          setUser(null);
-          showToast(MENSAJE_SESION_EXPIRADA, "warning");
-          return;
-        }
-
-        if (!userData) return;
-
-        setUser({
-          token,
-          id: userData.id,
-          email: userData.email,
-          username: userData.username,
-          role: userData.role,
-          first_name: userData.first_name,
-          last_name: userData.last_name,
-          birth_date: userData.birth_date,
-          country: userData.country,
-          verified: userData.verified,
-        });
-      } catch (err) {
-        if (err?.name === "AbortError") {
-          return;
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setCargando(false);
-        }
-      }
-    };
-
-    void validarSesionInicial();
+    void restaurarSesionDesdeApi({
+      meUrl,
+      token,
+      signal: controller.signal,
+      setUser,
+      setCargando,
+      showToast,
+    });
 
     return () => {
       controller.abort();
