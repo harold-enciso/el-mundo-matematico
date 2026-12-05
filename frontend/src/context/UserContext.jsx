@@ -12,7 +12,7 @@ export const UserContext = createContext(null);
 
 const PREFIJOS_RUTAS_PRIVADAS = ["/dashboard", "/admin/dashboard", "/perfil"];
 const RUTA_REDIRECCION_REGEX = /^\/(?!\/)[a-zA-Z0-9\-_/?=&%]{1,512}$/;
-const JWT_ESTRICto_REGEX = /^[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+$/;
+const JWT_ESTRICTO_REGEX = /^[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+$/;
 const MENSAJE_SESION_EXPIRADA =
   "Tu sesión ha expirado. Inicia sesión nuevamente.";
 
@@ -24,14 +24,13 @@ export function esRutaPrivada(pathname = "") {
 
 function sanitizarRutaLocal(rutaCruda) {
   if (typeof rutaCruda !== "string") return null;
-  const coincide = RUTA_REDIRECCION_REGEX.exec(rutaCruda.trim());
-  if (!coincide) return null;
+  const recortada = rutaCruda.trim();
+  if (!RUTA_REDIRECCION_REGEX.test(recortada)) return null;
   try {
-    const url = new URL(coincide[0], globalThis.location.origin);
+    const url = new URL(recortada, globalThis.location.origin);
     if (url.origin !== globalThis.location.origin) return null;
     const rutaNormalizada = `${url.pathname}${url.search}`;
-    const validada = RUTA_REDIRECCION_REGEX.exec(rutaNormalizada);
-    return validada ? validada[0] : null;
+    return RUTA_REDIRECCION_REGEX.test(rutaNormalizada) ? rutaNormalizada : null;
   } catch {
     return null;
   }
@@ -42,8 +41,12 @@ function extraerTokenAlmacenado() {
   if (typeof tokenCrudo !== "string" || tokenCrudo.length > 2048) {
     return null;
   }
-  const coincide = JWT_ESTRICto_REGEX.exec(tokenCrudo.trim());
-  return coincide ? coincide[0] : null;
+  try {
+    const decodificado = decodeURIComponent(tokenCrudo).trim();
+    return JWT_ESTRICTO_REGEX.test(decodificado) ? decodificado : null;
+  } catch {
+    return null;
+  }
 }
 
 function obtenerExpiracionMs(token) {
@@ -151,7 +154,10 @@ export function UserProvider({ children }) {
         `${pathnameActual}${globalThis.location.search}`
       );
       if (rutaSegura) {
-        localStorage.setItem("redirectAfterLogin", rutaSegura);
+        localStorage.setItem(
+          "redirectAfterLogin",
+          encodeURIComponent(rutaSegura)
+        );
       }
     }
 
