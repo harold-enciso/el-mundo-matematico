@@ -32,8 +32,140 @@ const MESES = [
 ];
 
 const ANIO_ACTUAL = new Date().getFullYear();
-const ANIOS = Array.from({ length: ANIO_ACTUAL - 1930 + 1 }, (_, i) => String(ANIO_ACTUAL - i));
-const DIAS = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, "0"));
+const ANIOS = Array.from({ length: ANIO_ACTUAL - 1930 + 1 }, (_, i) =>
+  String(ANIO_ACTUAL - i)
+);
+const DIAS = Array.from({ length: 31 }, (_, i) =>
+  String(i + 1).padStart(2, "0")
+);
+
+function normalizarTexto(str) {
+  return str
+    .toLowerCase()
+    .normalize("NFD")
+    .replaceAll(/[\u0300-\u036f]/g, "");
+}
+
+function filtrarPaisesSugeridos(paisActual) {
+  const textoBusqueda = normalizarTexto(paisActual || "");
+  return PAISES.filter((pais) =>
+    normalizarTexto(pais).includes(textoBusqueda)
+  ).sort((a, b) => {
+    if (!textoBusqueda) return 0;
+    const aEmpieza = normalizarTexto(a).startsWith(textoBusqueda);
+    const bEmpieza = normalizarTexto(b).startsWith(textoBusqueda);
+    if (aEmpieza && !bEmpieza) return -1;
+    if (!aEmpieza && bEmpieza) return 1;
+    return 0;
+  });
+}
+
+async function enviarActualizacionPerfil(meUrl, token, copiaUser) {
+  const res = await fetch(meUrl, {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      username: copiaUser.username?.trim() || null,
+      first_name: copiaUser.first_name?.trim() || null,
+      last_name: copiaUser.last_name?.trim() || null,
+      birth_date: copiaUser.birth_date || null,
+      country: copiaUser.country?.trim() || null,
+    }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw data;
+  }
+  return data;
+}
+
+function parsearFechaNacimiento(birthDate) {
+  const [anioNac = "", mesNac = "", diaNac = ""] = (birthDate || "").split("-");
+  const fechaCompleta = Boolean(anioNac && mesNac && diaNac);
+  return { anioNac, mesNac, diaNac, fechaCompleta };
+}
+
+function construirFechaNacimiento(actual, parte, valor) {
+  const nuevoAnio = parte === "anio" ? valor : actual.anioNac;
+  const nuevoMes = parte === "mes" ? valor : actual.mesNac;
+  const nuevoDia = parte === "dia" ? valor : actual.diaNac;
+
+  if (!nuevoAnio && !nuevoMes && !nuevoDia) {
+    return "";
+  }
+  return `${nuevoAnio}-${nuevoMes}-${nuevoDia}`;
+}
+
+function validarDatosPerfil(copiaUser, fechaCompleta) {
+  const paisIngresado = copiaUser.country?.trim();
+  if (paisIngresado && !PAISES.includes(paisIngresado)) {
+    return "Selecciona un país válido de la lista sugerida.";
+  }
+  if (copiaUser.birth_date && !fechaCompleta) {
+    return "Completa día, mes y año de nacimiento (o déjalos en blanco).";
+  }
+  return null;
+}
+
+function calcularPorcentajePerfil(copiaUser, fechaCompleta) {
+  const camposEvaluables = [
+    copiaUser.username,
+    copiaUser.first_name,
+    copiaUser.last_name,
+    fechaCompleta ? copiaUser.birth_date : "",
+    copiaUser.country,
+  ];
+  const completados = camposEvaluables.filter(
+    (val) => val && String(val).trim() !== ""
+  ).length;
+  return Math.round((completados / camposEvaluables.length) * 100);
+}
+
+function obtenerDatosIdentidad(copiaUser) {
+  const nombreCompleto = [copiaUser.first_name, copiaUser.last_name]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  const nombreDisplay =
+    nombreCompleto ||
+    copiaUser.username ||
+    copiaUser.email?.split("@")[0] ||
+    "Estudiante";
+  const inicial = nombreDisplay.charAt(0).toUpperCase();
+  return { nombreDisplay, inicial, nombreCertificado: nombreCompleto };
+}
+
+function ListaSugerenciasPais({ visible, paises, onSeleccionar }) {
+  if (!visible || paises.length === 0) return null;
+
+  return (
+    <ul className="lista-sugerencias-pais">
+      {paises.map((pais) => (
+        <li key={pais}>
+          <button
+            type="button"
+            className="item-sugerencia-pais"
+            style={{
+              width: "100%",
+              textAlign: "left",
+              background: "none",
+              border: "none",
+              font: "inherit",
+              color: "inherit",
+            }}
+            onMouseDown={() => onSeleccionar(pais)}
+          >
+            {pais}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default function MiPerfil() {
   const { showModal } = useModal();
@@ -50,7 +182,7 @@ export default function MiPerfil() {
 
   useEffect(() => {
     if (!cargando && !user?.token) {
-      navigate("/login");
+      void navigate("/login");
     }
   }, [user, cargando, navigate]);
 
@@ -60,62 +192,28 @@ export default function MiPerfil() {
     }
   }, [user]);
 
-  const normalizar = (str) =>
-    str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-
-  const textoBusqueda = normalizar(copiaUser?.country || "");
-  const paisesFiltrados = PAISES.filter((pais) =>
-    normalizar(pais).includes(textoBusqueda)
-  ).sort((a, b) => {
-    if (!textoBusqueda) return 0;
-    const aEmpieza = normalizar(a).startsWith(textoBusqueda);
-    const bEmpieza = normalizar(b).startsWith(textoBusqueda);
-    if (aEmpieza && !bEmpieza) return -1;
-    if (!aEmpieza && bEmpieza) return 1;
-    return 0;
-  });
-
-  const handleUpdate = () => {
-    return fetch(meUrl, {
-      method: "PUT",
-      headers: {
-        Authorization: `Bearer ${user.token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        username: copiaUser.username?.trim() || null,
-        first_name: copiaUser.first_name?.trim() || null,
-        last_name: copiaUser.last_name?.trim() || null,
-        birth_date: copiaUser.birth_date || null,
-        country: copiaUser.country?.trim() || null,
-      }),
-    })
-      .then((res) =>
-        res
-          .json()
-          .catch(() => ({}))
-          .then((data) => {
-            if (!res.ok) throw data;
-            return data;
-          })
-      )
-      .then((data) => {
-        setUser((prevUser) => ({
-          ...prevUser,
-          username: data.username,
-          first_name: data.first_name,
-          last_name: data.last_name,
-          birth_date: data.birth_date,
-          country: data.country,
-        }));
-        setEditable(false);
-        setMostrarSugerenciasPais(false);
-        showToast("Tus datos han sido actualizados correctamente", "success");
-      })
-      .catch((err) => {
-        console.error(err);
-        showToast("Ocurrió un error al actualizar tus datos", "error");
-      });
+  const handleUpdate = async () => {
+    try {
+      const data = await enviarActualizacionPerfil(
+        meUrl,
+        user.token,
+        copiaUser
+      );
+      setUser((prevUser) => ({
+        ...prevUser,
+        username: data.username,
+        first_name: data.first_name,
+        last_name: data.last_name,
+        birth_date: data.birth_date,
+        country: data.country,
+      }));
+      setEditable(false);
+      setMostrarSugerenciasPais(false);
+      showToast("Tus datos han sido actualizados correctamente", "success");
+    } catch (err) {
+      console.error(err);
+      showToast("Ocurrió un error al actualizar tus datos", "error");
+    }
   };
 
   const handleCancelar = () => {
@@ -126,51 +224,44 @@ export default function MiPerfil() {
 
   if (cargando || !copiaUser) return null;
 
-  const [anioNac = "", mesNac = "", diaNac = ""] = (copiaUser.birth_date || "").split("-");
-  const fechaCompleta = Boolean(anioNac && mesNac && diaNac);
+  const paisesFiltrados = filtrarPaisesSugeridos(copiaUser.country);
+  const fechaNac = parsearFechaNacimiento(copiaUser.birth_date);
+  const porcentajePerfil = calcularPorcentajePerfil(
+    copiaUser,
+    fechaNac.fechaCompleta
+  );
+  const { nombreDisplay, inicial, nombreCertificado } =
+    obtenerDatosIdentidad(copiaUser);
+  const claseInput = `input-perfil ${editable ? "" : "deshabilitado"}`;
 
   const handleFechaChange = (parte, valor) => {
-    const nuevoAnio = parte === "anio" ? valor : anioNac;
-    const nuevoMes = parte === "mes" ? valor : mesNac;
-    const nuevoDia = parte === "dia" ? valor : diaNac;
-
-    if (!nuevoAnio && !nuevoMes && !nuevoDia) {
-      setCopiaUser({ ...copiaUser, birth_date: "" });
-      return;
-    }
-
     setCopiaUser({
       ...copiaUser,
-      birth_date: `${nuevoAnio}-${nuevoMes}-${nuevoDia}`,
+      birth_date: construirFechaNacimiento(fechaNac, parte, valor),
     });
   };
 
-  const camposEvaluables = [
-    copiaUser.username,
-    copiaUser.first_name,
-    copiaUser.last_name,
-    fechaCompleta ? copiaUser.birth_date : "",
-    copiaUser.country,
-  ];
-  const completados = camposEvaluables.filter((val) => val && String(val).trim() !== "").length;
-  const porcentajePerfil = Math.round((completados / camposEvaluables.length) * 100);
-
-  const nombreDisplay =
-    [copiaUser.first_name, copiaUser.last_name].filter(Boolean).join(" ") ||
-    copiaUser.username ||
-    copiaUser.email?.split("@")[0] ||
-    "Estudiante";
-
-  const inicial = nombreDisplay.charAt(0).toUpperCase();
-  const nombreCertificado = [copiaUser.first_name, copiaUser.last_name]
-    .filter(Boolean)
-    .join(" ")
-    .trim();
+  const handleConfirmarGuardar = () => {
+    const errorValidacion = validarDatosPerfil(
+      copiaUser,
+      fechaNac.fechaCompleta
+    );
+    if (errorValidacion) {
+      showToast(errorValidacion, "error");
+      return;
+    }
+    showModal({
+      title: "Guardar cambios",
+      message: "¿Deseas actualizar tu información personal?",
+      onConfirm: () => {
+        void handleUpdate();
+      },
+    });
+  };
 
   return (
     <div className="pagina-perfil-contenedor">
       <div className="perfil-layout-principal">
-        {/* 1. CABECERA HERO DE IDENTIDAD */}
         <section className="perfil-hero-card">
           <div className="perfil-hero-banner" />
 
@@ -188,7 +279,9 @@ export default function MiPerfil() {
               <div className="perfil-hero-titulos">
                 <h1 className="perfil-hero-nombre">{nombreDisplay}</h1>
                 {copiaUser.username && (
-                  <span className="perfil-hero-handle">@{copiaUser.username}</span>
+                  <span className="perfil-hero-handle">
+                    @{copiaUser.username}
+                  </span>
                 )}
               </div>
 
@@ -205,36 +298,12 @@ export default function MiPerfil() {
             </div>
 
             <div className="perfil-hero-acciones">
-              {!editable ? (
-                <button
-                  type="button"
-                  className="boton-accion primario"
-                  onClick={() => setEditable(true)}
-                >
-                  <Edit3 size={16} />
-                  <span>Editar perfil</span>
-                </button>
-              ) : (
+              {editable ? (
                 <div className="perfil-botones-edicion">
                   <button
                     type="button"
                     className="boton-accion guardar"
-                    onClick={() => {
-                      const paisIngresado = copiaUser.country?.trim();
-                      if (paisIngresado && !PAISES.includes(paisIngresado)) {
-                        showToast("Selecciona un país válido de la lista sugerida.", "error");
-                        return;
-                      }
-                      if (copiaUser.birth_date && !fechaCompleta) {
-                        showToast("Completa día, mes y año de nacimiento (o déjalos en blanco).", "error");
-                        return;
-                      }
-                      showModal({
-                        title: "Guardar cambios",
-                        message: "¿Deseas actualizar tu información personal?",
-                        onConfirm: () => handleUpdate(),
-                      });
-                    }}
+                    onClick={handleConfirmarGuardar}
                   >
                     <Check size={16} />
                     <span>Guardar</span>
@@ -248,6 +317,15 @@ export default function MiPerfil() {
                     <span>Cancelar</span>
                   </button>
                 </div>
+              ) : (
+                <button
+                  type="button"
+                  className="boton-accion primario"
+                  onClick={() => setEditable(true)}
+                >
+                  <Edit3 size={16} />
+                  <span>Editar perfil</span>
+                </button>
               )}
             </div>
           </div>
@@ -273,8 +351,9 @@ export default function MiPerfil() {
           </div>
         </section>
 
-        {/* 2. TARJETA DE DATOS PERSONALES */}
-        <section className={`tarjeta-perfil ${editable ? "modo-edicion-activo" : ""}`}>
+        <section
+          className={`tarjeta-perfil ${editable ? "modo-edicion-activo" : ""}`}
+        >
           <div className="tarjeta-perfil-header">
             <div>
               <h2 className="titulo-perfil">
@@ -291,101 +370,121 @@ export default function MiPerfil() {
 
           <div className="grid-perfil">
             <div className="campo-grupo">
-              <label className="etiqueta-input">Nombre de Usuario (Apodo público)</label>
+              <label htmlFor="perfil-username" className="etiqueta-input">
+                Nombre de Usuario (Apodo público)
+              </label>
               <input
+                id="perfil-username"
                 type="text"
                 placeholder="Ej. EulerMaster24"
                 value={copiaUser.username ?? ""}
-                onChange={(e) => setCopiaUser({ ...copiaUser, username: e.target.value })}
+                onChange={(e) =>
+                  setCopiaUser({ ...copiaUser, username: e.target.value })
+                }
                 disabled={!editable}
-                className={`input-perfil ${!editable ? "deshabilitado" : ""}`}
+                className={claseInput}
               />
-              <span className="ayuda-campo">Se mostrará en juegos y tablas de clasificación.</span>
+              <span className="ayuda-campo">
+                Se mostrará en juegos y tablas de clasificación.
+              </span>
             </div>
 
             <div className="campo-grupo">
-              <label className="etiqueta-input">País</label>
+              <label htmlFor="perfil-country" className="etiqueta-input">
+                País
+              </label>
               <div className="input-pais-wrapper">
                 <input
+                  id="perfil-country"
                   type="text"
                   placeholder="Escribe para buscar (ej. Perú)"
                   value={copiaUser.country ?? ""}
                   onFocus={() => setMostrarSugerenciasPais(true)}
-                  onBlur={() => setTimeout(() => setMostrarSugerenciasPais(false), 150)}
+                  onBlur={() =>
+                    setTimeout(() => setMostrarSugerenciasPais(false), 150)
+                  }
                   onChange={(e) => {
                     setCopiaUser({ ...copiaUser, country: e.target.value });
                     setMostrarSugerenciasPais(true);
                   }}
                   disabled={!editable}
                   autoComplete="off"
-                  className={`input-perfil ${!editable ? "deshabilitado" : ""}`}
+                  className={claseInput}
                 />
 
-                {editable && mostrarSugerenciasPais && paisesFiltrados.length > 0 && (
-                  <ul className="lista-sugerencias-pais">
-                    {paisesFiltrados.map((pais) => (
-                      <li
-                        key={pais}
-                        className="item-sugerencia-pais"
-                        onMouseDown={() => {
-                          setCopiaUser({ ...copiaUser, country: pais });
-                          setMostrarSugerenciasPais(false);
-                        }}
-                      >
-                        {pais}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <ListaSugerenciasPais
+                  visible={editable && mostrarSugerenciasPais}
+                  paises={paisesFiltrados}
+                  onSeleccionar={(pais) => {
+                    setCopiaUser({ ...copiaUser, country: pais });
+                    setMostrarSugerenciasPais(false);
+                  }}
+                />
               </div>
             </div>
 
             <div className="campo-grupo">
-              <label className="etiqueta-input">Nombre(s)</label>
+              <label htmlFor="perfil-first-name" className="etiqueta-input">
+                Nombre(s)
+              </label>
               <input
+                id="perfil-first-name"
                 type="text"
                 placeholder="Tu nombre"
                 value={copiaUser.first_name ?? ""}
-                onChange={(e) => setCopiaUser({ ...copiaUser, first_name: e.target.value })}
+                onChange={(e) =>
+                  setCopiaUser({ ...copiaUser, first_name: e.target.value })
+                }
                 disabled={!editable}
-                className={`input-perfil ${!editable ? "deshabilitado" : ""}`}
+                className={claseInput}
               />
             </div>
 
             <div className="campo-grupo">
-              <label className="etiqueta-input">Apellidos</label>
+              <label htmlFor="perfil-last-name" className="etiqueta-input">
+                Apellidos
+              </label>
               <input
+                id="perfil-last-name"
                 type="text"
                 placeholder="Tus apellidos"
                 value={copiaUser.last_name ?? ""}
-                onChange={(e) => setCopiaUser({ ...copiaUser, last_name: e.target.value })}
+                onChange={(e) =>
+                  setCopiaUser({ ...copiaUser, last_name: e.target.value })
+                }
                 disabled={!editable}
-                className={`input-perfil ${!editable ? "deshabilitado" : ""}`}
+                className={claseInput}
               />
             </div>
 
             <div className="campo-grupo">
-              <label className="etiqueta-input">Fecha de Nacimiento (Opcional)</label>
+              <label htmlFor="perfil-dia" className="etiqueta-input">
+                Fecha de Nacimiento (Opcional)
+              </label>
               <div className="fecha-selects-grid">
                 <select
-                  value={diaNac}
+                  id="perfil-dia"
+                  aria-label="Día de nacimiento"
+                  value={fechaNac.diaNac}
                   onChange={(e) => handleFechaChange("dia", e.target.value)}
                   disabled={!editable}
-                  className={`input-perfil select-fecha ${!editable ? "deshabilitado" : ""}`}
+                  className={`${claseInput} select-fecha`}
                 >
                   <option value="">Día</option>
                   {DIAS.map((d) => (
                     <option key={d} value={d}>
-                      {parseInt(d, 10)}
+                      {Number.parseInt(d, 10)}
                     </option>
                   ))}
                 </select>
 
                 <select
-                  value={mesNac}
+                  id="perfil-mes"
+                  aria-label="Mes de nacimiento"
+                  value={fechaNac.mesNac}
                   onChange={(e) => handleFechaChange("mes", e.target.value)}
                   disabled={!editable}
-                  className={`input-perfil select-fecha ${!editable ? "deshabilitado" : ""}`}
+                  className={`${claseInput} select-fecha`}
                 >
                   <option value="">Mes</option>
                   {MESES.map((m) => (
@@ -396,10 +495,12 @@ export default function MiPerfil() {
                 </select>
 
                 <select
-                  value={anioNac}
+                  id="perfil-anio"
+                  aria-label="Año de nacimiento"
+                  value={fechaNac.anioNac}
                   onChange={(e) => handleFechaChange("anio", e.target.value)}
                   disabled={!editable}
-                  className={`input-perfil select-fecha ${!editable ? "deshabilitado" : ""}`}
+                  className={`${claseInput} select-fecha`}
                 >
                   <option value="">Año</option>
                   {ANIOS.map((a) => (
@@ -417,7 +518,9 @@ export default function MiPerfil() {
               <Award size={22} />
             </div>
             <div className="preview-diploma-texto">
-              <span className="preview-diploma-titulo">Vista previa en certificados</span>
+              <span className="preview-diploma-titulo">
+                Vista previa en certificados
+              </span>
               <p className="preview-diploma-valor">
                 {nombreCertificado ? (
                   <>

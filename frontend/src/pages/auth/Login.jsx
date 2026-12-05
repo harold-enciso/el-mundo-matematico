@@ -9,6 +9,8 @@ import Seo from "../../components/common/Seo";
 import visible from "../../assets/visible.svg";
 import invisible from "../../assets/invisible.svg";
 
+const RUTA_INTERNA_REGEX = /^\/(?!\/)[a-zA-Z0-9\-_/?=&%]+$/;
+
 function esCorreoValido(valor) {
   const limpio = valor.trim();
   const indiceArroba = limpio.indexOf("@");
@@ -18,6 +20,62 @@ function esCorreoValido(valor) {
   const dominio = limpio.slice(indiceArroba + 1);
   const indicePunto = dominio.indexOf(".");
   return indicePunto > 0 && indicePunto < dominio.length - 1;
+}
+
+function sanitizarRutaInterna(rutaCruda) {
+  if (typeof rutaCruda !== "string") return null;
+  const recortada = rutaCruda.trim();
+  if (!RUTA_INTERNA_REGEX.test(recortada)) return null;
+  try {
+    const url = new URL(recortada, globalThis.location.origin);
+    if (url.origin !== globalThis.location.origin) return null;
+    return `${url.pathname}${url.search}`;
+  } catch {
+    return null;
+  }
+}
+
+function obtenerMensajeErrorLogin(err) {
+  if (err?.status_code === 401) {
+    return {
+      mensaje: "Credenciales incorrectas. Por favor, verifica tus datos.",
+      tipo: "warning",
+    };
+  }
+  if (err?.status_code === 403) {
+    return {
+      mensaje: "Cuenta no verificada. Por favor, revisa tu correo.",
+      tipo: "warning",
+    };
+  }
+  return {
+    mensaje: "Error al iniciar sesión",
+    tipo: "error",
+  };
+}
+
+async function enviarCredencialesLogin(loginUrl, correo, contrasena) {
+  const res = await fetch(loginUrl, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      email: correo.trim().toLowerCase(),
+      password: contrasena,
+    }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const error = new Error(
+      data.detail || data.message || "Error en la solicitud"
+    );
+    Object.assign(error, data, { status_code: res.status });
+    throw error;
+  }
+
+  return data;
 }
 
 export default function Login() {
@@ -37,9 +95,9 @@ export default function Login() {
   const loginUrl = `${apiUrl}/auth/login`;
 
   useEffect(() => {
-    const redirectParam = searchParams.get("redirect");
-    if (redirectParam?.startsWith("/")) {
-      localStorage.setItem("post_auth_redirect", redirectParam);
+    const rutaSegura = sanitizarRutaInterna(searchParams.get("redirect"));
+    if (rutaSegura) {
+      localStorage.setItem("post_auth_redirect", rutaSegura);
     }
   }, [searchParams]);
 
@@ -51,10 +109,12 @@ export default function Login() {
   };
 
   const redirigirPostLogin = (rol) => {
-    const destino = localStorage.getItem("post_auth_redirect");
-    if (destino) {
-      localStorage.removeItem("post_auth_redirect");
-      void navigate(destino);
+    const destinoGuardado = localStorage.getItem("post_auth_redirect");
+    localStorage.removeItem("post_auth_redirect");
+
+    const destinoSeguro = sanitizarRutaInterna(destinoGuardado);
+    if (destinoSeguro) {
+      void navigate(destinoSeguro);
       return;
     }
 
@@ -80,29 +140,15 @@ export default function Login() {
 
     showLoading("Iniciando sesión...");
     try {
-      const res = await fetch(loginUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          email: correo.trim().toLowerCase(),
-          password: contrasena,
-        }),
-      });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const error = new Error(
-          data.detail || data.message || "Error en la solicitud"
-        );
-        Object.assign(error, data, { status_code: res.status });
-        throw error;
+      const data = await enviarCredencialesLogin(loginUrl, correo, contrasena);
+      if (typeof data?.token !== "string" || !data.token.trim()) {
+        throw new Error("Token de autenticación inválido");
       }
 
-      localStorage.setItem("token", data.token);
+      const tokenLimpio = data.token.trim();
+      localStorage.setItem("token", tokenLimpio);
       setUser({
-        token: data.token,
+        token: tokenLimpio,
         id: data.id,
         email: data.email,
         username: data.username,
@@ -118,19 +164,8 @@ export default function Login() {
       redirigirPostLogin(data.role);
     } catch (err) {
       hideLoading();
-      if (err?.status_code === 401) {
-        showToast(
-          "Credenciales incorrectas. Por favor, verifica tus datos.",
-          "warning"
-        );
-      } else if (err?.status_code === 403) {
-        showToast(
-          "Cuenta no verificada. Por favor, revisa tu correo.",
-          "warning"
-        );
-      } else {
-        showToast("Error al iniciar sesión", "error");
-      }
+      const { mensaje, tipo } = obtenerMensajeErrorLogin(err);
+      showToast(mensaje, tipo);
       limpiarFormulario();
     }
   };

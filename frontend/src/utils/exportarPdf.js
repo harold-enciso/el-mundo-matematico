@@ -10,11 +10,12 @@ const ANCHO_UTIL_MM = ANCHO_A4_MM - MARGEN_IZQ_MM - MARGEN_DER_MM;
 const ALTO_UTIL_MM = ALTO_A4_MM - MARGEN_SUP_MM - MARGEN_INF_MM;
 const FACTOR_SEGURIDAD_ALTURA = 0.94;
 const ESCALA_CANVAS = 2;
+const COLOR_FONDO_BLANCO = "#ffffff";
 
 const OPCIONES_HTML2CANVAS = {
   scale: ESCALA_CANVAS,
   useCORS: true,
-  backgroundColor: "#ffffff",
+  backgroundColor: COLOR_FONDO_BLANCO,
   logging: false,
   scrollX: 0,
   scrollY: 0,
@@ -48,14 +49,18 @@ const CLASES_MANTENER_CON_SIGUIENTE = new Set([
 ]);
 
 function sanitizarNombreArchivo(nombre) {
-  const limpio = String(nombre || "guia-estudio")
+  const sinAcentos = String(nombre || "guia-estudio")
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z0-9\s-_]/g, "")
-    .trim()
-    .replace(/\s+/g, "_");
+    .replaceAll(/[\u0300-\u036f]/g, "")
+    .replaceAll(/[^a-zA-Z0-9\s-_]/g, "")
+    .trim();
 
-  return limpio || "guia_estudio";
+  if (!sinAcentos) return "guia_estudio";
+
+  return sinAcentos
+    .split(/\s/)
+    .filter(Boolean)
+    .join("_");
 }
 
 async function esperarImagenes(contenedor) {
@@ -75,7 +80,7 @@ async function esperarImagenes(contenedor) {
 }
 
 async function esperarFuentesYRender(contenedor) {
-  if (document.fonts?.ready) {
+  if (document.fonts) {
     await document.fonts.ready;
   }
   await esperarImagenes(contenedor);
@@ -123,6 +128,25 @@ function obtenerContenedorCuerpoTexto(moduloTexto) {
   );
 }
 
+function crearUnidadesDeLista(listaEl, moduloId, saltoInicial, estadoExtraccion) {
+  estadoExtraccion.listaSeq += 1;
+  const listaId = estadoExtraccion.listaSeq;
+  const tagLista = listaEl.tagName.toLowerCase();
+  const items = Array.from(listaEl.children);
+
+  return items.map((item, idxItem) => ({
+    tipo: "texto_lista_item",
+    moduloId,
+    listaId,
+    tagLista,
+    claseLista: listaEl.className,
+    indiceEnLista: idxItem,
+    nodo: item,
+    saltoAntes: idxItem === 0 ? saltoInicial : false,
+    mantenerConSiguiente: false,
+  }));
+}
+
 function extraerUnidadesDeModuloTexto(moduloTexto, saltoInicial, estadoExtraccion) {
   estadoExtraccion.moduloSeq += 1;
   const moduloId = estadoExtraccion.moduloSeq;
@@ -147,24 +171,16 @@ function extraerUnidadesDeModuloTexto(moduloTexto, saltoInicial, estadoExtraccio
   for (const hijo of Array.from(contenedorCuerpo.children)) {
     const tag = hijo.tagName.toLowerCase();
     if (tag === "ul" || tag === "ol") {
-      estadoExtraccion.listaSeq += 1;
-      const listaId = estadoExtraccion.listaSeq;
-      const items = Array.from(hijo.children);
-
-      items.forEach((item, idxItem) => {
-        resultado.push({
-          tipo: "texto_lista_item",
-          moduloId,
-          listaId,
-          tagLista: tag,
-          claseLista: hijo.className,
-          indiceEnLista: idxItem,
-          nodo: item,
-          saltoAntes: saltoPendiente,
-          mantenerConSiguiente: false,
-        });
+      const itemsLista = crearUnidadesDeLista(
+        hijo,
+        moduloId,
+        saltoPendiente,
+        estadoExtraccion
+      );
+      resultado.push(...itemsLista);
+      if (itemsLista.length > 0) {
         saltoPendiente = false;
-      });
+      }
     } else {
       resultado.push({
         tipo: "texto_bloque",
@@ -391,12 +407,12 @@ async function crearInstanciaJsPdf() {
   const nodoSemilla = document.createElement("div");
   nodoSemilla.style.width = "10px";
   nodoSemilla.style.height = "10px";
-  nodoSemilla.style.backgroundColor = "#ffffff";
+  nodoSemilla.style.backgroundColor = COLOR_FONDO_BLANCO;
 
   return html2pdf()
     .set({
       margin: 0,
-      html2canvas: { scale: 1, backgroundColor: "#ffffff", logging: false },
+      html2canvas: { scale: 1, backgroundColor: COLOR_FONDO_BLANCO, logging: false },
       jsPDF: OPCIONES_JSPDF,
     })
     .from(nodoSemilla)
@@ -450,13 +466,14 @@ export async function descargarElementoComoPdf(elemento, nombreBase) {
     const pdf = await crearInstanciaJsPdf();
     pdf.setPage(1);
 
-    for (let i = 0; i < paginas.length; i += 1) {
-      const canvas = await renderizarPaginaEnCanvas(paginas[i]);
+    await paginas.reduce(async (promesaAnterior, pagina, i) => {
+      await promesaAnterior;
+      const canvas = await renderizarPaginaEnCanvas(pagina);
       if (i > 0) {
         pdf.addPage();
       }
       dibujarCanvasEnHojaPdf(pdf, canvas);
-    }
+    }, Promise.resolve());
 
     pdf.save(nombreArchivo);
   } finally {
