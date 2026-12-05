@@ -1,10 +1,25 @@
+:root {
+  --bg-transparente: transparent;
+  --bg-superficie-hover: rgba(255, 255, 255, 0.1);
+  --bg-superficie-sutil: rgba(255, 255, 255, 0.04);
+  --bg-superficie-activa: rgba(255, 255, 255, 0.08);
+  --bg-superficie-fuerte: rgba(255, 255, 255, 0.15);
+  --bg-badge-verde: rgba(74, 222, 128, 0.15);
+  --bg-badge-morado: rgba(192, 132, 252, 0.18);
+  --bg-hover-morado: rgba(168, 85, 247, 0.16);
+  --bg-accion-roja: rgba(239, 68, 68, 0.14);
+  --bg-hover-rojo: rgba(239, 68, 68, 0.15);
+  --bg-menu-flotante: rgba(23, 11, 48, 0.98);
+  --bg-backdrop-drawer: rgba(9, 4, 22, 0.65);
+}
+
 .dropdown-button {
   position: relative;
   display: inline-block;
 }
 
 .text-dropdown {
-  background: transparent !important;
+  background-color: var(--bg-transparente) !important;
   border: none !important;
   outline: none !important;
   cursor: pointer;
@@ -17,12 +32,12 @@
 }
 
 .text-dropdown:hover {
-  background-color: rgba(255, 255, 255, 0.1) !important;
+  background-color: var(--bg-superficie-hover) !important;
   color: #4ade80;
 }
 
 .icon-dropdown {
-  background: transparent !important;
+  background-color: var(--bg-transparente) !important;
   border: none !important;
   outline: none !important;
   color: #ffffff;
@@ -36,7 +51,7 @@
 }
 
 .icon-dropdown:hover {
-  background-color: rgba(255, 255, 255, 0.1) !important;
+  background-color: var(--bg-superficie-hover) !important;
   color: #4ade80;
 }
 
@@ -56,7 +71,7 @@
   width: 300px;
   max-height: 80vh;
   overflow-y: auto;
-  background-color: rgba(23, 11, 48, 0.98);
+  background-color: var(--bg-menu-flotante);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid rgba(255, 255, 255, 0.15);
@@ -88,7 +103,7 @@
    DROPDOWN CURSOS
    ========================================= */
 .cursos-trigger {
-  background: transparent;
+  background-color: var(--bg-transparente);
   border: none;
   outline: none;
   cursor: pointer;
@@ -161,14 +176,14 @@
   justify-content: space-between;
   align-items: center;
   padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.04);
+  background-color: var(--bg-superficie-sutil);
   border: 1px solid transparent;
   border-radius: 8px;
   color: #ffffff;
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
 .curso-btn-info {
@@ -179,7 +194,7 @@
 
 .curso-btn:hover,
 .curso-btn.activo {
-  background: rgba(255, 255, 255, 0.1);
+  background-color: var(--bg-superficie-hover);
   color: #4ade80;
 }
 
@@ -198,19 +213,19 @@
   font-size: 0.88rem;
   text-decoration: none;
   border-radius: 6px;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, color 0.2s ease, padding-left 0.2s ease;
 }
 
 .tema-link:hover {
   color: #ffffff;
-  background: rgba(255, 255, 255, 0.08);
+  background-color: var(--bg-superficie-activa);
   padding-left: 16px;
 }
 
 .tema-loading-text {
   padding: 6px 12px;
   font-size: 0.82rem;
-  color: #94a3b8;
+  color: #cbd5e1;
 }
 
 /* =========================================
@@ -220,7 +235,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: rgba(255, 255, 255, 0.08);
+  background-color: var(--bg-superficie-activa);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 999px;
   padding: 4px 10px 4px 4px;
@@ -231,7 +246,7 @@
 
 .perfil-trigger-btn:hover,
 .perfil-trigger-btn.activo {
-  background: rgba(255, 255, 255, 0.15);
+  background-color: var(--bg-superficie-fuerte);
   border-color: rgba(74, 222, 128, 0.5);
 }
 
@@ -239,7 +254,7 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  background-image: linear-gradient(135deg, #7c3aed, #4f46e5);
   color: #ffffff;
   font-size: 0.9rem;
   font-weight: 700;
@@ -273,7 +288,7 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  background-image: linear-gradient(135deg, #7c3aed, #4f46e5);
   color: #ffffff;
   font-size: 1.05rem;
   font-weight: 700;
@@ -310,19 +325,19 @@
   font-weight: 700;
   padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(74, 222, 128, 0.15);
+  background-color: var(--bg-badge-verde);
   color: #4ade80;
   flex-shrink: 0;
 }
 
 .perfil-role-badge.admin {
-  background: rgba(192, 132, 252, 0.18);
+  background-color: var(--bg-badge-morado);
   color: #d8b4fe;
 }
 
 .perfil-card-email {
   font-size: 0.78rem;
-  color: #94a3b8;
+  color: #cbd5e1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -345,7 +360,7 @@
   font-size: 0.88rem;
   font-weight: 500;
   text-decoration: none;
-  background: transparent;
+  background-color: var(--bg-transparente);
   border: none;
   border-radius: 8px;
   cursor: pointer;
@@ -354,7 +369,7 @@
 }
 
 .perfil-link:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background-color: var(--bg-superficie-activa);
   color: #ffffff;
 }
 
@@ -363,7 +378,7 @@
 }
 
 .perfil-link.destacado:hover {
-  background: rgba(168, 85, 247, 0.16);
+  background-color: var(--bg-hover-morado);
   color: #e9d5ff;
 }
 
@@ -373,7 +388,7 @@
 }
 
 .perfil-btn.rojo:hover {
-  background: rgba(239, 68, 68, 0.15);
+  background-color: var(--bg-hover-rojo);
   color: #fca5a5;
 }
 
@@ -391,7 +406,7 @@
 
   .icon-dropdown.menu-derecha-btn {
     display: flex;
-    background: rgba(255, 255, 255, 0.08) !important;
+    background-color: var(--bg-superficie-activa) !important;
     border: 1px solid rgba(255, 255, 255, 0.14) !important;
     border-radius: 8px;
     padding: 6px 8px;
@@ -401,7 +416,7 @@
 .mobile-drawer-backdrop {
   position: fixed;
   inset: 0;
-  background-color: rgba(9, 4, 22, 0.65);
+  background-color: var(--bg-backdrop-drawer);
   backdrop-filter: blur(3px);
   z-index: 1001;
 }
@@ -449,7 +464,7 @@
 }
 
 .mobile-drawer-close {
-  background: rgba(255, 255, 255, 0.08);
+  background-color: var(--bg-superficie-activa);
   border: none;
   border-radius: 8px;
   color: #ffffff;
@@ -492,7 +507,7 @@
 }
 
 .mobile-drawer-arrow {
-  color: #64748b;
+  color: #cbd5e1;
 }
 
 .mobile-drawer-footer {
@@ -505,7 +520,7 @@
 
 .mobile-drawer-user-info {
   font-size: 0.85rem;
-  color: #94a3b8;
+  color: #cbd5e1;
   text-align: center;
 }
 
@@ -529,7 +544,7 @@
 }
 
 .mobile-drawer-btn-login {
-  background: rgba(255, 255, 255, 0.08);
+  background-color: var(--bg-superficie-activa);
   border: 1px solid rgba(255, 255, 255, 0.18);
   color: #ffffff;
 }
@@ -541,7 +556,7 @@
 }
 
 .mobile-drawer-btn-logout {
-  background: rgba(239, 68, 68, 0.14);
+  background-color: var(--bg-accion-roja);
   border: 1px solid rgba(239, 68, 68, 0.35);
   color: #f87171;
 }
@@ -553,5 +568,26 @@
 
   .dropdown-menu.dropdown-perfil-card {
     width: 270px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .text-dropdown,
+  .icon-dropdown,
+  .dropdown-menu,
+  .ver-todos-btn,
+  .curso-btn,
+  .tema-link,
+  .perfil-trigger-btn,
+  .perfil-chevron,
+  .perfil-link,
+  .perfil-btn,
+  .mobile-drawer-panel,
+  .mobile-drawer-item,
+  .mobile-drawer-btn-login,
+  .mobile-drawer-btn-register,
+  .mobile-drawer-btn-logout {
+    animation: none;
+    transition: none;
   }
 }

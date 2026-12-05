@@ -12,7 +12,8 @@
   color: #475569;
   font-size: 0.89rem;
   font-weight: 500;
-  transition: all 0.18s ease-in-out;
+  transition: background-color 0.18s ease-in-out, color 0.18s ease-in-out,
+    border-color 0.18s ease-in-out, box-shadow 0.18s ease-in-out;
   text-align: left;
   box-sizing: border-box;
 }
@@ -69,4 +70,11 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-item,
+  .sidebar-imagen {
+    transition: none;
+  }
 }

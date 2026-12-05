@@ -19,7 +19,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #6d28d9;
+  background-color: #6d28d9;
   color: #ffffff;
   font-weight: 700;
   font-size: 0.88rem;
@@ -27,11 +27,11 @@
   border-radius: 9px;
   text-decoration: none;
   white-space: nowrap;
-  transition: background 0.2s ease, transform 0.15s ease;
+  transition: background-color 0.2s ease, transform 0.15s ease;
 }
 
 .btn-explorar-juegos:hover {
-  background: #5b21b6;
+  background-color: #5b21b6;
   transform: translateY(-1px);
 }
 
@@ -44,7 +44,7 @@
 }
 
 .juego-kpi-box {
-  background: #f8fafc;
+  background-color: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
   padding: 16px;
@@ -54,7 +54,7 @@
 }
 
 .juego-kpi-box.destacado {
-  background: linear-gradient(135deg, #f5f3ff 0%, #f0fdf4 100%);
+  background-image: linear-gradient(135deg, #f5f3ff 0%, #f0fdf4 100%);
   border-color: #c4b5fd;
 }
 
@@ -96,7 +96,7 @@
 }
 
 .juego-resumen-card {
-  background: #f8fafc;
+  background-color: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
   padding: 18px;
@@ -104,11 +104,11 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 14px;
-  transition: border-color 0.2s ease, background 0.2s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .juego-resumen-card.activo {
-  background: #ffffff;
+  background-color: #ffffff;
   border-color: #cbd5e1;
 }
 
@@ -133,7 +133,7 @@
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  background: #f3e8ff;
+  background-color: #f3e8ff;
   color: #6d28d9;
   display: inline-flex;
   align-items: center;
@@ -163,12 +163,12 @@
 }
 
 .juego-estado-pill.completado {
-  background: #dcfce7;
+  background-color: #dcfce7;
   color: #15803d;
 }
 
 .juego-estado-pill.pendiente {
-  background: #e2e8f0;
+  background-color: #e2e8f0;
   color: #475569;
 }
 
@@ -178,7 +178,7 @@
   gap: 7px;
   padding: 10px 12px;
   border-radius: 9px;
-  background: #f8fafc;
+  background-color: #f8fafc;
   border: 1px solid #e2e8f0;
 }
 
@@ -215,17 +215,17 @@
   box-sizing: border-box;
   padding: 9px 14px;
   border-radius: 8px;
-  background: #f3e8ff;
+  background-color: #f3e8ff;
   color: #6d28d9;
   border: 1px solid #d8b4fe;
   font-size: 0.85rem;
   font-weight: 700;
   text-decoration: none;
-  transition: background 0.2s ease, color 0.2s ease;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
 .btn-jugar-tarjeta:hover {
-  background: #6d28d9;
+  background-color: #6d28d9;
   color: #ffffff;
   border-color: #6d28d9;
 }
@@ -255,12 +255,12 @@
   padding: 5px 12px;
   border-radius: 999px;
   border: 1px solid #cbd5e1;
-  background: #f8fafc;
+  background-color: #f8fafc;
   color: #475569;
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .historial-filtro-btn:hover {
@@ -269,7 +269,7 @@
 }
 
 .historial-filtro-btn.activo {
-  background: #6d28d9;
+  background-color: #6d28d9;
   border-color: #6d28d9;
   color: #ffffff;
 }
@@ -289,7 +289,7 @@
 }
 
 .historial-juegos-tabla th {
-  background: #f8fafc;
+  background-color: #f8fafc;
   color: #475569;
   font-weight: 700;
   padding: 11px 14px;
@@ -309,7 +309,7 @@
 }
 
 .historial-juegos-tabla tbody tr:hover {
-  background: #f8fafc;
+  background-color: #f8fafc;
 }
 
 .celda-juego-nombre {
@@ -329,7 +329,7 @@
   display: inline-block;
   padding: 2px 8px;
   border-radius: 6px;
-  background: #f1f5f9;
+  background-color: #f1f5f9;
   color: #334155;
   font-size: 0.78rem;
   font-weight: 700;
@@ -359,9 +359,9 @@
 }
 
 .btn-eliminar-marca-tabla {
-  background: transparent;
+  background-color: #ffffff;
   border: none;
-  color: #94a3b8;
+  color: #64748b;
   padding: 5px;
   border-radius: 6px;
   cursor: pointer;
@@ -370,7 +370,7 @@
 
 .btn-eliminar-marca-tabla:hover {
   color: #dc2626;
-  background: #fee2e2;
+  background-color: #fee2e2;
 }
 
 @media (max-width: 960px) {
@@ -390,5 +390,15 @@
 
   .juegos-kpi-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-explorar-juegos,
+  .juego-resumen-card,
+  .btn-jugar-tarjeta,
+  .historial-filtro-btn,
+  .btn-eliminar-marca-tabla {
+    transition: none;
   }
 }

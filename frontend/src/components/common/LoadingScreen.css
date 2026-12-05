@@ -3,18 +3,18 @@
   top: 0;
   left: 0;
   width: 100%;
-  height: 100vh;
-  height: 100dvh; /* Altura dinámica en celulares */
+  min-height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
   gap: 25px;
-  background-color: #0f172a; /* ⚠️ Ajusta esto al color de fondo principal de tu app */
-  color: white;
+  background-color: #0f172a;
+  color: #ffffff;
   text-align: center;
-  z-index: 9999; /* Se superpone a cualquier otro elemento */
-  overflow: hidden; /* Elimina cualquier tipo de scroll interno */
+  z-index: 9999;
+  overflow: hidden;
   box-sizing: border-box;
 }
 
@@ -27,7 +27,7 @@
 }
 
 .loading-title {
-  font-size: clamp(2rem, 5vw, 4rem); /* Se encoge automáticamente en celulares */
+  font-size: clamp(2rem, 5vw, 4rem);
   font-weight: bold;
   letter-spacing: 1px;
   margin: 0;
@@ -36,7 +36,7 @@
 
 .simbolo-carga {
   border: 10px solid rgba(255, 255, 255, 0.2);
-  border-top: 10px solid white;
+  border-top: 10px solid #ffffff;
   border-radius: 50%;
   width: 80px;
   height: 80px;
@@ -45,6 +45,16 @@
 }
 
 @keyframes rotar {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .simbolo-carga {
+    animation: none;
+  }
 }

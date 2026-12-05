@@ -1,7 +1,11 @@
-from sqlalchemy.orm import Session
-from sqlalchemy import func
 from fastapi import HTTPException, status
-from models import Curso, Tema, Bloque
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from models import Bloque, Curso, Tema
+
+CURSO_NO_ENCONTRADO = "Curso no encontrado"
+TEMA_NO_ENCONTRADO = "Tema no encontrado"
 
 
 # ==========================================
@@ -17,18 +21,17 @@ def obtener_catalogo_cursos_service(db: Session):
         .all()
     )
 
-    catalogo = []
-    for curso, total_temas in resultados:
-        catalogo.append({
+    return [
+        {
             "id": curso.id,
             "nombre": curso.nombre,
             "icono_url": curso.icono_url,
             "descripcion": curso.descripcion,
             "orden": curso.orden,
             "total_temas": total_temas,
-        })
-
-    return catalogo
+        }
+        for curso, total_temas in resultados
+    ]
 
 
 def obtener_curso_y_temas_service(curso_id: str, db: Session):
@@ -37,7 +40,7 @@ def obtener_curso_y_temas_service(curso_id: str, db: Session):
     if not curso:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Curso no encontrado",
+            detail=CURSO_NO_ENCONTRADO,
         )
 
     temas = (
@@ -69,7 +72,7 @@ def obtener_tema_y_bloques_service(curso_id: str, tema_slug: str, db: Session):
     if indice_actual is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Tema no encontrado",
+            detail=TEMA_NO_ENCONTRADO,
         )
 
     tema = temas_curso[indice_actual]
@@ -122,11 +125,14 @@ def crear_curso_service(datos_curso: dict, db: Session):
 
     max_orden = db.query(func.max(Curso.orden)).scalar() or 0
     orden = datos_curso.get("orden") or (max_orden + 1)
+    descripcion_raw = (
+        datos_curso.get("descripcion") or datos_curso.get("description") or ""
+    )
 
     nuevo_curso = Curso(
         id=curso_id,
         nombre=nombre,
-        descripcion=(datos_curso.get("descripcion") or datos_curso.get("description") or "").strip(),
+        descripcion=descripcion_raw.strip(),
         icono_url=(datos_curso.get("icono_url") or "📚").strip(),
         orden=orden,
     )
@@ -141,18 +147,19 @@ def eliminar_curso_service(curso_id: str, db: Session):
     if not curso:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Curso no encontrado",
+            detail=CURSO_NO_ENCONTRADO,
         )
     db.delete(curso)
     db.commit()
     return {"message": "Curso eliminado correctamente"}
+
 
 def actualizar_curso_service(curso_id: str, datos: dict, db: Session):
     curso = db.query(Curso).filter(Curso.id == curso_id).first()
     if not curso:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Curso no encontrado",
+            detail=CURSO_NO_ENCONTRADO,
         )
 
     if "nombre" in datos and datos["nombre"].strip():
@@ -176,17 +183,31 @@ def reordenar_cursos_service(items: list[dict], db: Session):
     return {"message": "Orden de cursos actualizado"}
 
 
-
 # ==========================================
 # 3. CRUD ADMIN: TEMAS
 # ==========================================
+
+def _validar_disponibilidad_tema(
+    curso_id: str, tema_id: str, slug: str, db: Session
+) -> None:
+    if db.query(Tema).filter(Tema.id == tema_id).first():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Ya existe un tema con el ID '{tema_id}'",
+        )
+    if db.query(Tema).filter(Tema.curso_id == curso_id, Tema.slug == slug).first():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Ya existe un tema con el slug '{slug}' en este curso",
+        )
+
 
 def crear_tema_service(curso_id: str, datos_tema: dict, db: Session):
     curso = db.query(Curso).filter(Curso.id == curso_id).first()
     if not curso:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Curso no encontrado",
+            detail=CURSO_NO_ENCONTRADO,
         )
 
     titulo = (datos_tema.get("titulo") or "").strip()
@@ -206,16 +227,8 @@ def crear_tema_service(curso_id: str, datos_tema: dict, db: Session):
     orden = datos_tema.get("orden") or (max_orden + 1)
     tema_id = (datos_tema.get("id") or f"{curso_id}-t{orden}").strip()
 
-    if db.query(Tema).filter(Tema.id == tema_id).first():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Ya existe un tema con el ID '{tema_id}'",
-        )
-    if db.query(Tema).filter(Tema.curso_id == curso_id, Tema.slug == slug).first():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Ya existe un tema con el slug '{slug}' en este curso",
-        )
+    _validar_disponibilidad_tema(curso_id, tema_id, slug, db)
+
     nuevo_tema = Tema(
         id=tema_id,
         curso_id=curso_id,
@@ -230,8 +243,32 @@ def crear_tema_service(curso_id: str, datos_tema: dict, db: Session):
     db.refresh(nuevo_tema)
     return nuevo_tema
 
+
+def _validar_slug_actualizado(
+    curso_id: str, tema_id: str, nuevo_slug: str, db: Session
+) -> None:
+    slug_duplicado = (
+        db.query(Tema)
+        .filter(
+            Tema.curso_id == curso_id,
+            Tema.slug == nuevo_slug,
+            Tema.id != tema_id,
+        )
+        .first()
+    )
+    if slug_duplicado:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Ya existe otro tema con ese slug en este curso",
+        )
+
+
 def actualizar_tema_service(curso_id: str, tema_id: str, datos: dict, db: Session):
-    tema = db.query(Tema).filter(Tema.id == tema_id, Tema.curso_id == curso_id).first()
+    tema = (
+        db.query(Tema)
+        .filter(Tema.id == tema_id, Tema.curso_id == curso_id)
+        .first()
+    )
     if not tema:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -240,28 +277,23 @@ def actualizar_tema_service(curso_id: str, tema_id: str, datos: dict, db: Sessio
 
     nuevo_slug = str(datos.get("slug", "")).strip()
     if nuevo_slug and nuevo_slug != tema.slug:
-        slug_duplicado = (
-            db.query(Tema)
-            .filter(Tema.curso_id == curso_id, Tema.slug == nuevo_slug, Tema.id != tema_id)
-            .first()
-        )
-        if slug_duplicado:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Ya existe otro tema con ese slug en este curso",
-            )
+        _validar_slug_actualizado(curso_id, tema_id, nuevo_slug, db)
         tema.slug = nuevo_slug
 
-    if "titulo" in datos and str(datos["titulo"]).strip():
-        tema.titulo = str(datos["titulo"]).strip()
+    titulo_limpio = str(datos.get("titulo", "")).strip()
+    if "titulo" in datos and titulo_limpio:
+        tema.titulo = titulo_limpio
     if "descripcion" in datos:
         tema.descripcion = str(datos["descripcion"]).strip()
-    if "duracion_estimada" in datos and str(datos["duracion_estimada"]).strip():
-        tema.duracion_estimada = str(datos["duracion_estimada"]).strip()
+
+    duracion_limpia = str(datos.get("duracion_estimada", "")).strip()
+    if "duracion_estimada" in datos and duracion_limpia:
+        tema.duracion_estimada = duracion_limpia
 
     db.commit()
     db.refresh(tema)
     return tema
+
 
 def reordenar_temas_service(curso_id: str, items: list[dict], db: Session):
     for item in items:
@@ -283,7 +315,7 @@ def eliminar_tema_service(curso_id: str, tema_id: str, db: Session):
     if not tema:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Tema no encontrado",
+            detail=TEMA_NO_ENCONTRADO,
         )
     db.delete(tema)
     db.commit()
@@ -303,7 +335,7 @@ def obtener_bloques_por_tema_id_service(curso_id: str, tema_id: str, db: Session
     if not tema:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Tema no encontrado",
+            detail=TEMA_NO_ENCONTRADO,
         )
 
     bloques = (
@@ -324,7 +356,7 @@ def crear_bloque_service(tema_id: str, datos_bloque: dict, db: Session):
     if not tema:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Tema no encontrado",
+            detail=TEMA_NO_ENCONTRADO,
         )
 
     max_orden = (

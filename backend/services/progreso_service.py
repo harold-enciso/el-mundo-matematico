@@ -1,7 +1,12 @@
-from sqlalchemy.orm import Session
-from sqlalchemy import func
 from fastapi import HTTPException, status
-from models import Curso, Tema, ProgresoTema
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from models import Curso, ProgresoTema, Tema
+
+CLAVE_CURSO_ID = "curso_id"
+CLAVE_TEMA_ID = "tema_id"
+CLAVE_COMPLETADO = "completado"
 
 
 def _validar_tema_en_curso(curso_id: str, tema_id: str, db: Session) -> Tema:
@@ -18,7 +23,9 @@ def _validar_tema_en_curso(curso_id: str, tema_id: str, db: Session) -> Tema:
     return tema
 
 
-def registrar_visita_tema_service(user_id: int, curso_id: str, tema_id: str, db: Session):
+def registrar_visita_tema_service(
+    user_id: int, curso_id: str, tema_id: str, db: Session
+):
     _validar_tema_en_curso(curso_id, tema_id, db)
 
     registro = (
@@ -42,13 +49,15 @@ def registrar_visita_tema_service(user_id: int, curso_id: str, tema_id: str, db:
     db.refresh(registro)
 
     return {
-        "curso_id": registro.curso_id,
-        "tema_id": registro.tema_id,
-        "completado": registro.completado,
+        CLAVE_CURSO_ID: registro.curso_id,
+        CLAVE_TEMA_ID: registro.tema_id,
+        CLAVE_COMPLETADO: registro.completado,
     }
 
 
-def alternar_completado_tema_service(user_id: int, curso_id: str, tema_id: str, db: Session):
+def alternar_completado_tema_service(
+    user_id: int, curso_id: str, tema_id: str, db: Session
+):
     _validar_tema_en_curso(curso_id, tema_id, db)
 
     registro = (
@@ -76,16 +85,19 @@ def alternar_completado_tema_service(user_id: int, curso_id: str, tema_id: str, 
     db.refresh(registro)
 
     return {
-        "curso_id": registro.curso_id,
-        "tema_id": registro.tema_id,
-        "completado": registro.completado,
+        CLAVE_CURSO_ID: registro.curso_id,
+        CLAVE_TEMA_ID: registro.tema_id,
+        CLAVE_COMPLETADO: registro.completado,
     }
 
 
 def obtener_progreso_curso_service(user_id: int, curso_id: str, db: Session):
     registros = (
         db.query(ProgresoTema)
-        .filter(ProgresoTema.user_id == user_id, ProgresoTema.curso_id == curso_id)
+        .filter(
+            ProgresoTema.user_id == user_id,
+            ProgresoTema.curso_id == curso_id,
+        )
         .all()
     )
 
@@ -93,10 +105,98 @@ def obtener_progreso_curso_service(user_id: int, curso_id: str, db: Session):
     temas_iniciados = [r.tema_id for r in registros]
 
     return {
-        "curso_id": curso_id,
+        CLAVE_CURSO_ID: curso_id,
         "temas_completados": temas_completados,
         "temas_iniciados": temas_iniciados,
     }
+
+
+def _construir_resumen_cursos(
+    cursos_db: list[Curso],
+    temas_por_curso: dict[str, list[Tema]],
+    ids_completados: set[str],
+) -> tuple[list[dict], dict[str, int], int]:
+    resumen_cursos = []
+    porcentaje_por_curso: dict[str, int] = {}
+    cursos_completados_count = 0
+
+    for curso in cursos_db:
+        lista_temas = temas_por_curso.get(curso.id, [])
+        total = len(lista_temas)
+        completados = sum(1 for t in lista_temas if t.id in ids_completados)
+        porcentaje = round((completados / total) * 100) if total > 0 else 0
+        porcentaje_por_curso[curso.id] = porcentaje
+
+        if total > 0 and completados == total:
+            cursos_completados_count += 1
+
+        resumen_cursos.append({
+            CLAVE_CURSO_ID: curso.id,
+            "nombre": curso.nombre,
+            "icono_url": curso.icono_url or "📚",
+            "total_temas": total,
+            "temas_completados": completados,
+            "porcentaje": porcentaje,
+        })
+
+    return resumen_cursos, porcentaje_por_curso, cursos_completados_count
+
+
+def _formatear_tarjeta_continuar(
+    curso: Curso, tema: Tema, porcentaje_por_curso: dict[str, int]
+) -> dict:
+    return {
+        CLAVE_CURSO_ID: curso.id,
+        "curso_nombre": curso.nombre,
+        "curso_icono": curso.icono_url or "📚",
+        CLAVE_TEMA_ID: tema.id,
+        "tema_slug": tema.slug,
+        "tema_titulo": tema.titulo,
+        "progreso_curso_porcentaje": porcentaje_por_curso.get(curso.id, 0),
+    }
+
+
+def _obtener_tema_continuar(
+    progresos_db: list[ProgresoTema],
+    curso_por_id: dict[str, Curso],
+    tema_por_id: dict[str, Tema],
+    temas_por_curso: dict[str, list[Tema]],
+    ids_completados: set[str],
+    porcentaje_por_curso: dict[str, int],
+) -> dict | None:
+    ultimo_pendiente = next(
+        (p for p in progresos_db if not p.completado), None
+    )
+    if ultimo_pendiente and ultimo_pendiente.tema_id in tema_por_id:
+        tema_obj = tema_por_id[ultimo_pendiente.tema_id]
+        curso_obj = curso_por_id.get(ultimo_pendiente.curso_id)
+        if curso_obj:
+            return _formatear_tarjeta_continuar(
+                curso_obj, tema_obj, porcentaje_por_curso
+            )
+
+    if not progresos_db:
+        return None
+
+    ultimo_curso_id = progresos_db[0].curso_id
+    curso_obj = curso_por_id.get(ultimo_curso_id)
+    if not curso_obj:
+        return None
+
+    siguiente_tema = next(
+        (
+            t
+            for t in temas_por_curso.get(ultimo_curso_id, [])
+            if t.id not in ids_completados
+        ),
+        None,
+    )
+    if not siguiente_tema:
+        return None
+
+    return _formatear_tarjeta_continuar(
+        curso_obj, siguiente_tema, porcentaje_por_curso
+    )
 
 
 def obtener_resumen_dashboard_service(user_id: int, db: Session):
@@ -111,76 +211,26 @@ def obtener_resumen_dashboard_service(user_id: int, db: Session):
 
     temas_por_curso: dict[str, list[Tema]] = {}
     tema_por_id: dict[str, Tema] = {}
-    for t in temas_db:
-        temas_por_curso.setdefault(t.curso_id, []).append(t)
-        tema_por_id[t.id] = t
+    for tema in temas_db:
+        temas_por_curso.setdefault(tema.curso_id, []).append(tema)
+        tema_por_id[tema.id] = tema
 
     curso_por_id: dict[str, Curso] = {c.id: c for c in cursos_db}
     ids_completados = {p.tema_id for p in progresos_db if p.completado}
     ids_iniciados_cursos = {p.curso_id for p in progresos_db}
 
-    # 1. Desglose por curso
-    resumen_cursos = []
-    porcentaje_por_curso: dict[str, int] = {}
-    cursos_completados_count = 0
+    resumen_cursos, porcentaje_por_curso, cursos_completados_count = (
+        _construir_resumen_cursos(cursos_db, temas_por_curso, ids_completados)
+    )
 
-    for c in cursos_db:
-        lista_temas = temas_por_curso.get(c.id, [])
-        total = len(lista_temas)
-        completados = sum(1 for t in lista_temas if t.id in ids_completados)
-        porcentaje = round((completados / total) * 100) if total > 0 else 0
-        porcentaje_por_curso[c.id] = porcentaje
-
-        if total > 0 and completados == total:
-            cursos_completados_count += 1
-
-        resumen_cursos.append({
-            "curso_id": c.id,
-            "nombre": c.nombre,
-            "icono_url": c.icono_url or "📚",
-            "total_temas": total,
-            "temas_completados": completados,
-            "porcentaje": porcentaje,
-        })
-
-    # 2. Lógica para "Continuar donde lo dejaste"
-    continuar = None
-
-    # Prioridad A: el tema abierto más recientemente que aún no está completado
-    ultimo_pendiente = next((p for p in progresos_db if not p.completado), None)
-    if ultimo_pendiente and ultimo_pendiente.tema_id in tema_por_id:
-        t_obj = tema_por_id[ultimo_pendiente.tema_id]
-        c_obj = curso_por_id.get(ultimo_pendiente.curso_id)
-        if c_obj:
-            continuar = {
-                "curso_id": c_obj.id,
-                "curso_nombre": c_obj.nombre,
-                "curso_icono": c_obj.icono_url or "📚",
-                "tema_id": t_obj.id,
-                "tema_slug": t_obj.slug,
-                "tema_titulo": t_obj.titulo,
-                "progreso_curso_porcentaje": porcentaje_por_curso.get(c_obj.id, 0),
-            }
-
-    # Prioridad B: si ya completó todo lo que abrió, sugerir el siguiente tema pendiente del último curso estudiado
-    if continuar is None and progresos_db:
-        ultimo_curso_id = progresos_db[0].curso_id
-        c_obj = curso_por_id.get(ultimo_curso_id)
-        if c_obj:
-            siguiente_tema = next(
-                (t for t in temas_por_curso.get(ultimo_curso_id, []) if t.id not in ids_completados),
-                None,
-            )
-            if siguiente_tema:
-                continuar = {
-                    "curso_id": c_obj.id,
-                    "curso_nombre": c_obj.nombre,
-                    "curso_icono": c_obj.icono_url or "📚",
-                    "tema_id": siguiente_tema.id,
-                    "tema_slug": siguiente_tema.slug,
-                    "tema_titulo": siguiente_tema.titulo,
-                    "progreso_curso_porcentaje": porcentaje_por_curso.get(c_obj.id, 0),
-                }
+    continuar = _obtener_tema_continuar(
+        progresos_db,
+        curso_por_id,
+        tema_por_id,
+        temas_por_curso,
+        ids_completados,
+        porcentaje_por_curso,
+    )
 
     return {
         "total_temas_completados": len(ids_completados),
