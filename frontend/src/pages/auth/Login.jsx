@@ -10,8 +10,7 @@ import visible from "../../assets/visible.svg";
 import invisible from "../../assets/invisible.svg";
 
 const RUTA_INTERNA_REGEX = /^\/(?!\/)[a-zA-Z0-9\-_/?=&%]{1,512}$/;
-const JWT_TOKEN_REGEX =
-  /^([A-Za-z0-9-_]+)\.([A-Za-z0-9-_]+)\.([A-Za-z0-9-_]+)$/;
+const JWT_TOKEN_REGEX = /^[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+$/;
 
 function esCorreoValido(valor) {
   const limpio = valor.trim();
@@ -26,14 +25,13 @@ function esCorreoValido(valor) {
 
 function sanitizarRutaInterna(rutaCruda) {
   if (typeof rutaCruda !== "string") return null;
-  const coincide = RUTA_INTERNA_REGEX.exec(rutaCruda.trim());
-  if (!coincide) return null;
+  const recortada = rutaCruda.trim();
+  if (!RUTA_INTERNA_REGEX.test(recortada)) return null;
   try {
-    const url = new URL(coincide[0], globalThis.location.origin);
+    const url = new URL(recortada, globalThis.location.origin);
     if (url.origin !== globalThis.location.origin) return null;
     const rutaNormalizada = `${url.pathname}${url.search}`;
-    const validada = RUTA_INTERNA_REGEX.exec(rutaNormalizada);
-    return validada ? validada[0] : null;
+    return RUTA_INTERNA_REGEX.test(rutaNormalizada) ? rutaNormalizada : null;
   } catch {
     return null;
   }
@@ -43,9 +41,8 @@ function sanitizarTokenJwt(tokenCrudo) {
   if (typeof tokenCrudo !== "string" || tokenCrudo.length > 2048) {
     return null;
   }
-  const coincide = JWT_TOKEN_REGEX.exec(tokenCrudo.trim());
-  if (!coincide) return null;
-  return `${coincide[1]}.${coincide[2]}.${coincide[3]}`;
+  const recortado = tokenCrudo.trim();
+  return JWT_TOKEN_REGEX.test(recortado) ? recortado : null;
 }
 
 function sanitizarTextoCorto(valor, maxLen = 200) {
@@ -66,6 +63,17 @@ function sanitizarUsuarioLogin(data, tokenSeguro) {
     country: sanitizarTextoCorto(data?.country, 100),
     verified: Boolean(data?.verified),
   };
+}
+
+function leerRutaPostLoginAlmacenada() {
+  const valorCrudo = localStorage.getItem("post_auth_redirect");
+  localStorage.removeItem("post_auth_redirect");
+  if (!valorCrudo) return null;
+  try {
+    return sanitizarRutaInterna(decodeURIComponent(valorCrudo));
+  } catch {
+    return null;
+  }
 }
 
 function obtenerMensajeErrorLogin(err) {
@@ -130,7 +138,10 @@ export default function Login() {
   useEffect(() => {
     const rutaSegura = sanitizarRutaInterna(searchParams.get("redirect"));
     if (rutaSegura) {
-      localStorage.setItem("post_auth_redirect", rutaSegura);
+      localStorage.setItem(
+        "post_auth_redirect",
+        encodeURIComponent(rutaSegura)
+      );
     }
   }, [searchParams]);
 
@@ -142,10 +153,7 @@ export default function Login() {
   };
 
   const redirigirPostLogin = (rol) => {
-    const destinoGuardado = localStorage.getItem("post_auth_redirect");
-    localStorage.removeItem("post_auth_redirect");
-
-    const destinoSeguro = sanitizarRutaInterna(destinoGuardado);
+    const destinoSeguro = leerRutaPostLoginAlmacenada();
     if (destinoSeguro) {
       void navigate(destinoSeguro);
       return;
@@ -165,7 +173,7 @@ export default function Login() {
     }
 
     const usuarioSanitizado = sanitizarUsuarioLogin(data, tokenSeguro);
-    localStorage.setItem("token", tokenSeguro);
+    localStorage.setItem("token", encodeURIComponent(tokenSeguro));
     setUser(usuarioSanitizado);
     hideLoading();
     showToast("Login exitoso", "success");
