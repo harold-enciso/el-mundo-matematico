@@ -19,39 +19,33 @@ function renderizarFallbackKatex(formulaOriginal) {
   );
 }
 
-function renderizarParteDelimitada(parte, prefijoKey, idxParte) {
-  if (parte.startsWith("$$") && parte.endsWith("$$")) {
-    const formulaBloque = normalizarLatex(parte.slice(2, -2).trim());
-    if (!formulaBloque) return [];
-    return [
-      <span
-        key={`${prefijoKey}-block-${idxParte}`}
-        className="texto-matematico-bloque"
-      >
-        <BlockMath
-          math={formulaBloque}
-          renderError={() => renderizarFallbackKatex(formulaBloque)}
-        />
-      </span>,
-    ];
-  }
+function renderizarFormulaBloque(contenidoCrudo, key) {
+  const formulaBloque = normalizarLatex(contenidoCrudo.trim());
+  if (!formulaBloque) return [];
+  return [
+    <span key={key} className="texto-matematico-bloque">
+      <BlockMath
+        math={formulaBloque}
+        renderError={() => renderizarFallbackKatex(formulaBloque)}
+      />
+    </span>,
+  ];
+}
 
-  if (parte.startsWith("$") && parte.endsWith("$")) {
-    const formulaInline = normalizarLatex(parte.slice(1, -1).trim());
-    if (!formulaInline) return [];
-    return [
-      <span
-        key={`${prefijoKey}-inline-${idxParte}`}
-        className="texto-matematico-inline"
-      >
-        <InlineMath
-          math={formulaInline}
-          renderError={() => renderizarFallbackKatex(formulaInline)}
-        />
-      </span>,
-    ];
-  }
+function renderizarFormulaInline(contenidoCrudo, key) {
+  const formulaInline = normalizarLatex(contenidoCrudo.trim());
+  if (!formulaInline) return [];
+  return [
+    <span key={key} className="texto-matematico-inline">
+      <InlineMath
+        math={formulaInline}
+        renderError={() => renderizarFallbackKatex(formulaInline)}
+      />
+    </span>,
+  ];
+}
 
+function renderizarSegmentosAutoMath(parte, prefijoKey, idxParte) {
   return segmentarTextoAutoMath(parte).map((seg, idxSeg) => {
     if (seg.tipo === "math") {
       return (
@@ -72,6 +66,24 @@ function renderizarParteDelimitada(parte, prefijoKey, idxParte) {
       </Fragment>
     );
   });
+}
+
+function renderizarParteDelimitada(parte, prefijoKey, idxParte) {
+  if (parte.startsWith("$$") && parte.endsWith("$$")) {
+    return renderizarFormulaBloque(
+      parte.slice(2, -2),
+      `${prefijoKey}-block-${idxParte}`
+    );
+  }
+
+  if (parte.startsWith("$") && parte.endsWith("$")) {
+    return renderizarFormulaInline(
+      parte.slice(1, -1),
+      `${prefijoKey}-inline-${idxParte}`
+    );
+  }
+
+  return renderizarSegmentosAutoMath(parte, prefijoKey, idxParte);
 }
 
 function renderizarTextoYMath(texto, prefijoKey) {
@@ -122,14 +134,21 @@ function limpiarPrefijoLista(linea) {
 }
 
 function dividirTerminoClave(textoItem) {
-  const match = /^([^:]{2,65}):\s+([\s\S]+)$/.exec(textoItem);
-  if (!match) return null;
+  const idxDosPuntos = textoItem.indexOf(":");
+  if (idxDosPuntos < 2 || idxDosPuntos > 65) return null;
 
-  const prefijo = match[1];
-  const cantidadDolares = (prefijo.match(/\$/g) || []).length;
+  const resto = textoItem.slice(idxDosPuntos + 1);
+  const descripcion = resto.trimStart();
+  if (descripcion.length === resto.length || !descripcion) return null;
+
+  const prefijo = textoItem.slice(0, idxDosPuntos);
+  let cantidadDolares = 0;
+  for (const ch of prefijo) {
+    if (ch === "$") cantidadDolares += 1;
+  }
   if (cantidadDolares % 2 !== 0) return null;
 
-  return { termino: prefijo, descripcion: match[2] };
+  return { termino: prefijo, descripcion };
 }
 
 function renderizarContenidoItem(item, prefijoKey) {

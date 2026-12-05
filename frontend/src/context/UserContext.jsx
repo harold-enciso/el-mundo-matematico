@@ -8,9 +8,11 @@ import {
 } from "react";
 import { useToast } from "./useToast";
 
-export const UserContext = createContext();
+export const UserContext = createContext(null);
 
 const PREFIJOS_RUTAS_PRIVADAS = ["/dashboard", "/admin/dashboard", "/perfil"];
+const MENSAJE_SESION_EXPIRADA =
+  "Tu sesión ha expirado. Inicia sesión nuevamente.";
 
 export function esRutaPrivada(pathname = "") {
   return PREFIJOS_RUTAS_PRIVADAS.some(
@@ -33,6 +35,23 @@ function obtenerExpiracionMs(token) {
   }
 }
 
+async function obtenerUsuarioActual(meUrl, token, signal) {
+  const res = await fetch(meUrl, {
+    method: "GET",
+    signal,
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!res.ok) {
+    return { noAutorizado: res.status === 401, userData: null };
+  }
+
+  const userData = await res.json();
+  return { noAutorizado: false, userData };
+}
+
 export function UserProvider({ children }) {
   const [user, setUser] = useState(null);
   const [cargando, setCargando] = useState(true);
@@ -51,8 +70,8 @@ export function UserProvider({ children }) {
     if (expiracionEnCursoRef.current) return;
     expiracionEnCursoRef.current = true;
 
-    const pathnameActual = window.location.pathname;
-    const rutaActual = pathnameActual + window.location.search;
+    const pathnameActual = globalThis.location.pathname;
+    const rutaActual = pathnameActual + globalThis.location.search;
     const requiereRedireccion = esRutaPrivada(pathnameActual);
 
     if (requiereRedireccion) {
@@ -60,11 +79,11 @@ export function UserProvider({ children }) {
     }
 
     logout();
-    showToast("Tu sesión ha expirado. Inicia sesión nuevamente.", "warning");
+    showToast(MENSAJE_SESION_EXPIRADA, "warning");
 
     if (requiereRedireccion) {
       setTimeout(() => {
-        window.location.href = "/login";
+        globalThis.location.href = "/login";
       }, 600);
     }
   }, [logout, showToast]);
@@ -88,7 +107,7 @@ export function UserProvider({ children }) {
       localStorage.removeItem("token");
       setUser(null);
       setCargando(false);
-      showToast("Tu sesión ha expirado. Inicia sesión nuevamente.", "warning");
+      showToast(MENSAJE_SESION_EXPIRADA, "warning");
       return undefined;
     }
 
@@ -96,27 +115,19 @@ export function UserProvider({ children }) {
 
     const validarSesionInicial = async () => {
       try {
-        const res = await fetch(meUrl, {
-          method: "GET",
-          signal: controller.signal,
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        const { noAutorizado, userData } = await obtenerUsuarioActual(
+          meUrl,
+          token,
+          controller.signal
+        );
 
-        if (!res.ok) {
-          if (res.status === 401) {
-            localStorage.removeItem("token");
-            setUser(null);
-            showToast(
-              "Tu sesión ha expirado. Inicia sesión nuevamente.",
-              "warning"
-            );
-          }
+        if (noAutorizado) {
+          localStorage.removeItem("token");
+          setUser(null);
+          showToast(MENSAJE_SESION_EXPIRADA, "warning");
           return;
         }
 
-        const userData = await res.json();
         if (!userData) return;
 
         setUser({
@@ -171,9 +182,9 @@ export function UserProvider({ children }) {
   useEffect(() => {
     if (!user?.token) return undefined;
 
-    const fetchOriginal = window.fetch;
+    const fetchOriginal = globalThis.fetch;
 
-    window.fetch = async (...args) => {
+    globalThis.fetch = async (...args) => {
       const response = await fetchOriginal(...args);
       const urlPeticion =
         typeof args[0] === "string" ? args[0] : args[0]?.url || "";
@@ -186,7 +197,7 @@ export function UserProvider({ children }) {
     };
 
     return () => {
-      window.fetch = fetchOriginal;
+      globalThis.fetch = fetchOriginal;
     };
   }, [user?.token, apiUrl, manejarSesionExpirada]);
 
