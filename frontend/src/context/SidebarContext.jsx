@@ -1,4 +1,10 @@
-import { createContext, useState, useEffect, useCallback } from "react";
+import {
+  createContext,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+} from "react";
 
 export const SidebarContext = createContext();
 
@@ -31,16 +37,19 @@ export function SidebarProvider({ children }) {
     setSidebarAbierto(false);
   }, []);
 
+  const contextValue = useMemo(
+    () => ({
+      esTabletOMovil,
+      sidebarAbierto,
+      setSidebarAbierto,
+      toggleSidebar,
+      cerrarSidebar,
+    }),
+    [esTabletOMovil, sidebarAbierto, toggleSidebar, cerrarSidebar]
+  );
+
   return (
-    <SidebarContext.Provider
-      value={{
-        esTabletOMovil,
-        sidebarAbierto,
-        setSidebarAbierto,
-        toggleSidebar,
-        cerrarSidebar,
-      }}
-    >
+    <SidebarContext.Provider value={contextValue}>
       {children}
     </SidebarContext.Provider>
   );

@@ -39,7 +39,7 @@ export default function DropdownMenu({ navLinks = [] }) {
     logout();
     showToast("Sesión cerrada", "info");
     if (esRutaPrivada(location.pathname)) {
-      navigate("/login");
+      void navigate("/login");
     }
   };
 
@@ -58,10 +58,11 @@ export default function DropdownMenu({ navLinks = [] }) {
       {open &&
         createPortal(
           <>
-            <div
+            <button
+              type="button"
               className="mobile-drawer-backdrop"
               onClick={handleClose}
-              aria-hidden="true"
+              aria-label="Cerrar menú"
             />
 
             <aside className="mobile-drawer-panel" aria-label="Menú principal">

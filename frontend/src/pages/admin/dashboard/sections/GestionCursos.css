@@ -14,11 +14,44 @@
   background-color: #5805a6;
 }
 
+.boton-principal-admin:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-compacto-form {
+  width: auto;
+  padding: 0.625rem 1.5rem;
+}
+
+.btn-cancelar-secundario {
+  background-color: #ffffff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  padding: 0.625rem 1.5rem;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.btn-cancelar-secundario:hover:not(:disabled) {
+  background-color: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+.btn-cancelar-secundario:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* Formulario desplegable */
 .formulario-crear-curso {
   background-color: #f8fafc;
   border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 1.5rem;
   margin-bottom: 2rem;
   display: flex;
@@ -26,9 +59,20 @@
   gap: 1rem;
 }
 
-.formulario-crear-curso h3 {
-  margin: 0 0 0.5rem 0;
+.formulario-crear-titulo {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
   color: #0f172a;
+}
+
+.footer-formulario-crear {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 0.65rem;
+  border-top: 1px solid #e2e8f0;
 }
 
 .campo-form {
@@ -37,79 +81,103 @@
   gap: 0.35rem;
 }
 
-.campo-form label {
-  font-size: 0.85rem;
+.campo-form label,
+.etiqueta-campo-edicion {
+  font-size: 0.82rem;
   font-weight: 600;
-  color: #475569;
+  color: #334155;
 }
 
 .input-admin {
-  padding: 0.6rem 0.85rem;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.58rem 0.8rem;
   border: 1px solid #cbd5e1;
-  border-radius: 6px;
+  border-radius: 7px;
   font-size: 0.9rem;
+  color: #0f172a;
+  background-color: #ffffff;
   outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .input-admin.textarea {
   resize: vertical;
   font-family: inherit;
+  line-height: 1.45;
 }
 
 .input-admin:focus {
-  border-color: #6d07cc;
+  border-color: #7e22ce;
+  box-shadow: 0 0 0 3px rgba(126, 34, 206, 0.12);
+}
+
+.input-slug-readonly {
+  background-color: #f1f5f9;
+  color: #475569;
+  font-family: monospace;
+  font-size: 0.85rem;
+  cursor: default;
+}
+
+.input-slug-readonly:focus {
+  border-color: #cbd5e1;
+  box-shadow: none;
+}
+
+/* Selector de íconos cuadrado y compacto */
+.selector-iconos-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.selector-icono-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: #475569;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.selector-icono-btn:hover {
+  color: #0f172a;
+  background-color: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.selector-icono-btn.activo {
+  background-color: #f3e8ff;
+  color: #7e22ce;
+  border-color: #7e22ce;
+  box-shadow: 0 0 0 2px rgba(126, 34, 206, 0.28);
 }
 
 /* Grid de Cursos */
 .grid-cursos-admin {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
   gap: 1.5rem;
   margin-top: 1rem;
+  align-items: start;
 }
 
 .tarjeta-curso-admin {
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 1.25rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
-}
-
-.header-tarjeta-curso {
-  margin-bottom: 0.5rem;
-}
-
-.categoria-tag {
-  background-color: #f1f5f9;
-  color: #475569;
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.2rem 0.5rem;
-  border-radius: 4px;
-}
-
-.tarjeta-curso-admin h2 {
-  font-size: 1.1rem;
-  color: #0f172a;
-  margin: 0.5rem 0;
-}
-
-.tarjeta-curso-admin p {
-  font-size: 0.875rem;
-  color: #64748b;
-  margin: 0 0 1.5rem 0;
-  line-height: 1.4;
-}
-
-.footer-tarjeta-curso {
-  display: flex;
-  gap: 0.5rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid #f1f5f9;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.03);
 }
 
 .header-tarjeta-curso {
@@ -117,6 +185,51 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  margin-bottom: 0.6rem;
+}
+
+.categoria-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #f3e8ff;
+  color: #6d07cc;
+  padding: 0.35rem 0.5rem;
+  border-radius: 6px;
+}
+
+.tarjeta-curso-admin h2 {
+  font-size: 1.1rem;
+  color: #0f172a;
+  margin: 0.4rem 0 0.5rem 0;
+}
+
+.tarjeta-curso-admin p {
+  font-size: 0.875rem;
+  color: #475569;
+  margin: 0 0 1.35rem 0;
+  line-height: 1.45;
+}
+
+.footer-tarjeta-curso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.acciones-principales-curso {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.btn-accion-curso {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .curso-orden-badge-grupo {
@@ -128,7 +241,7 @@
 .curso-id-pill {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #64748b;
+  color: #475569;
   background-color: #f1f5f9;
   padding: 2px 8px;
   border-radius: 6px;
@@ -149,45 +262,86 @@
   cursor: not-allowed;
 }
 
+/* Tarjeta en modo edición estructurado */
 .tarjeta-curso-admin.editando {
-  border-color: #a855f7;
+  border: 1.5px solid #9333ea;
   background-color: #faf5ff;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0.85rem;
   box-sizing: border-box;
+  box-shadow: 0 8px 20px rgba(109, 7, 204, 0.08);
 }
 
-.fila-edicion-curso-top {
+.edicion-curso-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  width: 100%;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid #e9d5ff;
 }
 
-.fila-edicion-curso-top .input-admin {
-  flex: 1;
-  min-width: 0;
-  box-sizing: border-box;
+.edicion-curso-titulo {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #1e1b4b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.fila-edicion-curso-top .input-emoji-curso {
-  flex: 0 0 48px;
-  width: 48px;
-  padding-left: 0;
-  padding-right: 0;
-  text-align: center;
+.edicion-curso-titulo span {
+  color: #6d07cc;
 }
 
-.tarjeta-curso-admin.editando .textarea {
-  width: 100%;
-  box-sizing: border-box;
-  resize: vertical;
-  min-height: 76px;
-}
-
-.input-emoji-curso {
-  width: 56px;
-  text-align: center;
+.btn-cerrar-edicion {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
   flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-cerrar-edicion:hover {
+  background-color: #ede9fe;
+  color: #1e1b4b;
+}
+
+.fila-edicion-nombre-slug {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+}
+
+.campo-nombre-70 {
+  flex: 0 0 calc(70% - 5px);
+  min-width: 0;
+}
+
+.campo-slug-30 {
+  flex: 0 0 calc(30% - 5px);
+  min-width: 0;
+}
+
+.textarea-edicion-curso {
+  min-height: 98px;
+}
+
+.footer-edicion-curso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 0.65rem;
+  border-top: 1px solid #e9d5ff;
 }

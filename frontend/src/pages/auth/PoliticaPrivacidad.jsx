@@ -1,9 +1,19 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { Link } from "react-router-dom";
-import { Shield, Calendar, ArrowLeft, FileText, AlertCircle } from "lucide-react";
+import {
+  Shield,
+  Calendar,
+  ArrowLeft,
+  ArrowUp,
+  FileText,
+  AlertCircle,
+  ChevronDown,
+} from "lucide-react";
 import Seo from "../../components/common/Seo";
 import { sanitizarHtmlLegal } from "../../utils/legalHtml";
 import "./PoliticaPrivacidad.css";
+
+const OFFSET_DETECCION_SCROLL = 135;
 
 function procesarContenidoConIndice(htmlSanitizado) {
   if (!htmlSanitizado || typeof window === "undefined") {
@@ -33,6 +43,99 @@ function procesarContenidoConIndice(htmlSanitizado) {
   };
 }
 
+function obtenerSeccionActualPorScroll(secciones) {
+  if (secciones.length === 0) return "";
+
+  const cercaDelFinal =
+    window.innerHeight + window.scrollY >=
+    document.documentElement.scrollHeight - 40;
+
+  if (cercaDelFinal) {
+    return secciones[secciones.length - 1].id;
+  }
+
+  let candidata = secciones[0].id;
+  for (const sec of secciones) {
+    const el = document.getElementById(sec.id);
+    if (!el) continue;
+    const top = el.getBoundingClientRect().top;
+    if (top <= OFFSET_DETECCION_SCROLL) {
+      candidata = sec.id;
+    } else {
+      break;
+    }
+  }
+
+  return candidata;
+}
+
+function IndiceContenidoLegal({
+  secciones,
+  seccionActiva,
+  abiertoMovil,
+  onToggleMovil,
+  onSeleccionarSeccion,
+}) {
+  return (
+    <aside className="legal-toc" aria-label="Índice del documento">
+      <div className="legal-toc-card">
+        <div className="legal-toc-header">
+          <FileText size={15} />
+          <span>Contenido</span>
+        </div>
+
+        <button
+          type="button"
+          className="legal-toc-toggle-movil"
+          onClick={onToggleMovil}
+          aria-expanded={abiertoMovil}
+          aria-controls="legal-toc-nav-list"
+        >
+          <span className="legal-toc-toggle-label">
+            <FileText size={16} />
+            <span>
+              {abiertoMovil
+                ? "Ocultar índice de contenido"
+                : "Ver índice de contenido"}
+            </span>
+          </span>
+          <ChevronDown
+            size={17}
+            className={`legal-toc-chevron ${abiertoMovil ? "rotado" : ""}`}
+          />
+        </button>
+
+        <nav
+          id="legal-toc-nav-list"
+          className={`legal-toc-nav ${abiertoMovil ? "abierto-movil" : ""}`}
+        >
+          {secciones.map((sec) => {
+            const clasesItem = [
+              "legal-toc-item",
+              sec.nivel === "h3" ? "subitem" : "",
+              seccionActiva === sec.id ? "activo" : "",
+            ]
+              .filter(Boolean)
+              .join(" ");
+
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => onSeleccionarSeccion(sec.id)}
+                className={clasesItem}
+                aria-current={seccionActiva === sec.id ? "location" : undefined}
+              >
+                {sec.texto}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+    </aside>
+  );
+}
+
 export default function PoliticaPrivacidad() {
   const [titulo, setTitulo] = useState("Política de Privacidad");
   const [mesAnio, setMesAnio] = useState("");
@@ -40,27 +143,29 @@ export default function PoliticaPrivacidad() {
   const [cargando, setCargando] = useState(true);
   const [noDisponible, setNoDisponible] = useState(false);
   const [seccionActiva, setSeccionActiva] = useState("");
+  const [indiceMovilAbierto, setIndiceMovilAbierto] = useState(false);
 
   useEffect(() => {
     const apiUrl = import.meta.env.VITE_API_URL;
     if (!apiUrl) {
       setCargando(false);
       setNoDisponible(true);
-      return;
+      return undefined;
     }
 
-    let activo = true;
+    const controller = new AbortController();
     setCargando(true);
     setNoDisponible(false);
 
-    fetch(`${apiUrl}/legal/politica_privacidad`)
-      .then(async (res) => {
+    fetch(`${apiUrl}/legal/politica_privacidad`, {
+      signal: controller.signal,
+    })
+      .then((res) => {
         if (!res.ok) throw new Error("No disponible");
         return res.json();
       })
       .then((data) => {
-        if (!activo) return;
-        if (!data || !data.contenido) {
+        if (!data?.contenido) {
           setNoDisponible(true);
           return;
         }
@@ -69,16 +174,18 @@ export default function PoliticaPrivacidad() {
         setContenidoRaw(sanitizarHtmlLegal(data.contenido));
         setNoDisponible(false);
       })
-      .catch(() => {
-        if (!activo) return;
+      .catch((err) => {
+        if (err?.name === "AbortError") return;
         setNoDisponible(true);
       })
       .finally(() => {
-        if (activo) setCargando(false);
+        if (!controller.signal.aborted) {
+          setCargando(false);
+        }
       });
 
     return () => {
-      activo = false;
+      controller.abort();
     };
   }, []);
 
@@ -88,17 +195,37 @@ export default function PoliticaPrivacidad() {
   );
 
   useEffect(() => {
-    if (secciones.length > 0 && !seccionActiva) {
-      setSeccionActiva(secciones[0].id);
-    }
-  }, [secciones, seccionActiva]);
+    if (secciones.length === 0) return undefined;
 
-  const irASeccion = (id) => {
+    const actualizarScrollSpy = () => {
+      const actual = obtenerSeccionActualPorScroll(secciones);
+      if (actual) {
+        setSeccionActiva((prev) => (prev === actual ? prev : actual));
+      }
+    };
+
+    actualizarScrollSpy();
+    window.addEventListener("scroll", actualizarScrollSpy, { passive: true });
+    window.addEventListener("resize", actualizarScrollSpy, { passive: true });
+
+    return () => {
+      window.removeEventListener("scroll", actualizarScrollSpy);
+      window.removeEventListener("resize", actualizarScrollSpy);
+    };
+  }, [secciones]);
+
+  const irASeccion = useCallback((id) => {
     setSeccionActiva(id);
+    setIndiceMovilAbierto(false);
+
     const elemento = document.getElementById(id);
     if (elemento) {
       elemento.scrollIntoView({ behavior: "smooth", block: "start" });
     }
+  }, []);
+
+  const volverArriba = () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const renderContenido = () => {
@@ -132,36 +259,13 @@ export default function PoliticaPrivacidad() {
     return (
       <div className={claseGrid}>
         {tieneIndice && (
-          <aside className="legal-toc" aria-label="Índice del documento">
-            <div className="legal-toc-card">
-              <div className="legal-toc-header">
-                <FileText size={15} />
-                <span>Contenido</span>
-              </div>
-              <nav className="legal-toc-nav">
-                {secciones.map((sec) => {
-                  const clasesItem = [
-                    "legal-toc-item",
-                    sec.nivel === "h3" ? "subitem" : "",
-                    seccionActiva === sec.id ? "activo" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ");
-
-                  return (
-                    <button
-                      key={sec.id}
-                      type="button"
-                      onClick={() => irASeccion(sec.id)}
-                      className={clasesItem}
-                    >
-                      {sec.texto}
-                    </button>
-                  );
-                })}
-              </nav>
-            </div>
-          </aside>
+          <IndiceContenidoLegal
+            secciones={secciones}
+            seccionActiva={seccionActiva}
+            abiertoMovil={indiceMovilAbierto}
+            onToggleMovil={() => setIndiceMovilAbierto((prev) => !prev)}
+            onSeleccionarSeccion={irASeccion}
+          />
         )}
 
         <article className="legal-card">
@@ -169,6 +273,22 @@ export default function PoliticaPrivacidad() {
             className="legal-prose"
             dangerouslySetInnerHTML={{ __html: htmlFinal }}
           />
+
+          <footer className="legal-card-footer">
+            <Link to="/" className="legal-footer-link">
+              <ArrowLeft size={15} />
+              <span>Volver al inicio</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={volverArriba}
+              className="legal-footer-top-btn"
+            >
+              <ArrowUp size={15} />
+              <span>Volver arriba</span>
+            </button>
+          </footer>
         </article>
       </div>
     );

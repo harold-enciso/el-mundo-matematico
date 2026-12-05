@@ -10,11 +10,12 @@ export default function DashboardUserLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, cargando } = useContext(UserContext);
-  const { esTabletOMovil, sidebarAbierto, cerrarSidebar } = useContext(SidebarContext);
+  const { esTabletOMovil, sidebarAbierto, cerrarSidebar } =
+    useContext(SidebarContext);
 
   useEffect(() => {
     if (!cargando && !user?.token) {
-      navigate("/login");
+      void navigate("/login");
     }
   }, [user, cargando, navigate]);
 
@@ -29,10 +30,11 @@ export default function DashboardUserLayout() {
   return (
     <div className="contenedor-dashboard-admin">
       {esTabletOMovil && sidebarAbierto && (
-        <div
+        <button
+          type="button"
           className="sidebar-backdrop-admin"
           onClick={cerrarSidebar}
-          aria-hidden="true"
+          aria-label="Cerrar menú lateral"
         />
       )}
 

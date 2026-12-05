@@ -1,4 +1,11 @@
-import { useState, useEffect, useContext, useCallback, useMemo } from "react";
+import {
+  useState,
+  useEffect,
+  useContext,
+  useCallback,
+  useMemo,
+  useRef,
+} from "react";
 import {
   Plus,
   Pencil,
@@ -38,7 +45,9 @@ const ETIQUETAS_SUGERIDAS = [
 ];
 
 function generarIdPaso() {
-  return `paso_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const buffer = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(buffer);
+  return `paso_${Date.now()}_${buffer[0].toString(36)}`;
 }
 
 function calcularNuevaPosicion(elementosOrdenados, indiceInsercion) {
@@ -49,7 +58,9 @@ function calcularNuevaPosicion(elementosOrdenados, indiceInsercion) {
     return elementosOrdenados[0].posicion / 2;
   }
   if (indiceInsercion >= elementosOrdenados.length) {
-    return elementosOrdenados[elementosOrdenados.length - 1].posicion + PASO_POSICION;
+    return (
+      elementosOrdenados[elementosOrdenados.length - 1].posicion + PASO_POSICION
+    );
   }
   const anterior = elementosOrdenados[indiceInsercion - 1].posicion;
   const siguiente = elementosOrdenados[indiceInsercion].posicion;
@@ -61,8 +72,18 @@ function formatearFechaCorta(fechaIso) {
   const partes = String(fechaIso).split("-");
   if (partes.length !== 3) return fechaIso;
   const meses = [
-    "ene", "feb", "mar", "abr", "may", "jun",
-    "jul", "ago", "sep", "oct", "nov", "dic",
+    "ene",
+    "feb",
+    "mar",
+    "abr",
+    "may",
+    "jun",
+    "jul",
+    "ago",
+    "sep",
+    "oct",
+    "nov",
+    "dic",
   ];
   const mesIdx = Number(partes[1]) - 1;
   const mesTexto = meses[mesIdx] || partes[1];
@@ -72,9 +93,10 @@ function formatearFechaCorta(fechaIso) {
 function esFechaVencida(fechaIso) {
   if (!fechaIso) return false;
   const hoy = new Date();
-  const hoyIso = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(
-    hoy.getDate()
-  ).padStart(2, "0")}`;
+  const hoyIso = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(
+    2,
+    "0"
+  )}-${String(hoy.getDate()).padStart(2, "0")}`;
   return fechaIso < hoyIso;
 }
 
@@ -83,7 +105,12 @@ function resumenChecklist(checklist) {
   const total = lista.length;
   const completados = lista.filter((item) => item.completado).length;
   const porcentaje = total > 0 ? Math.round((completados / total) * 100) : 0;
-  return { total, completados, porcentaje, completo: total > 0 && completados === total };
+  return {
+    total,
+    completados,
+    porcentaje,
+    completo: total > 0 && completados === total,
+  };
 }
 
 function TarjetaKanban({
@@ -102,12 +129,13 @@ function TarjetaKanban({
   const progresoChecklist = resumenChecklist(tarjeta.checklist);
 
   return (
-    <div
+    <section
       className={`kanban-tarjeta-wrapper ${indicadorAntes ? "drop-antes" : ""} ${
         indicadorDespues ? "drop-despues" : ""
       }`}
       onDragOver={(e) => onDragOverTarjeta(e, tarjeta)}
       onDrop={(e) => onDropEnTarjeta(e, tarjeta)}
+      aria-label={`Actividad ${tarjeta.titulo}`}
     >
       <article
         draggable
@@ -144,7 +172,11 @@ function TarjetaKanban({
             >
               <Trash2 size={13} />
             </button>
-            <span className="kanban-grip" title="Arrastrar tarjeta" aria-hidden="true">
+            <span
+              className="kanban-grip"
+              title="Arrastrar tarjeta"
+              aria-hidden="true"
+            >
               <GripVertical size={14} />
             </span>
           </div>
@@ -195,7 +227,227 @@ function TarjetaKanban({
           </div>
         )}
       </article>
-    </div>
+    </section>
+  );
+}
+
+function ColumnaKanban({
+  col,
+  listaTarjetas,
+  esColumnaDestinoTarjeta,
+  esColumnaArrastrada,
+  dropColAntes,
+  dropColDespues,
+  editandoEstaColumna,
+  tituloColumnaEditado,
+  onChangeTituloEditado,
+  onIniciarEdicionColumna,
+  onGuardarRenombreColumna,
+  onCancelarEdicionColumna,
+  onEliminarColumna,
+  onDragStartColumna,
+  onDragEndColumna,
+  onDragOverColumna,
+  onDropEnColumna,
+  tarjetaArrastrada,
+  objetivoDrop,
+  onDragStartTarjeta,
+  onDragEndTarjeta,
+  onDragOverTarjeta,
+  onDropEnTarjeta,
+  onAbrirDetalleTarjeta,
+  onEliminarTarjeta,
+  creandoEnEstaColumna,
+  tituloTarjetaInline,
+  creandoInline,
+  limiteTarjetasAlcanzado,
+  onChangeTituloInline,
+  onAbrirCreacionInline,
+  onCrearTarjetaInline,
+  onCancelarCreacionInline,
+}) {
+  const inputRenombrarRef = useRef(null);
+  const textareaInlineRef = useRef(null);
+
+  useEffect(() => {
+    if (editandoEstaColumna) {
+      inputRenombrarRef.current?.focus();
+    }
+  }, [editandoEstaColumna]);
+
+  useEffect(() => {
+    if (creandoEnEstaColumna) {
+      textareaInlineRef.current?.focus();
+    }
+  }, [creandoEnEstaColumna]);
+
+  const clasesColumna = [
+    "kanban-columna",
+    esColumnaDestinoTarjeta ? "columna-activa-drop" : "",
+    esColumnaArrastrada ? "columna-arrastrando" : "",
+    dropColAntes ? "drop-col-antes" : "",
+    dropColDespues ? "drop-col-despues" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return (
+    <section
+      className={clasesColumna}
+      onDragOver={(e) => onDragOverColumna(e, col)}
+      onDrop={(e) => onDropEnColumna(e, col)}
+      aria-label={`Lista ${col.titulo}`}
+    >
+      <header
+        draggable={!editandoEstaColumna}
+        className="kanban-columna-header"
+        style={{ borderTopColor: col.color }}
+        onDragStart={(e) => onDragStartColumna(e, col)}
+        onDragEnd={onDragEndColumna}
+        title="Arrastra el encabezado para reordenar esta lista"
+      >
+        {editandoEstaColumna ? (
+          <input
+            ref={inputRenombrarRef}
+            type="text"
+            className="input-renombrar-columna"
+            maxLength={80}
+            value={tituloColumnaEditado}
+            aria-label="Nuevo nombre de lista"
+            onChange={(e) => onChangeTituloEditado(e.target.value)}
+            onBlur={() => {
+              void onGuardarRenombreColumna(col.id);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                void onGuardarRenombreColumna(col.id);
+              }
+              if (e.key === "Escape") {
+                onCancelarEdicionColumna();
+              }
+            }}
+          />
+        ) : (
+          <div className="kanban-columna-titulo-wrap">
+            <span
+              className="kanban-columna-punto"
+              style={{ backgroundColor: col.color }}
+            />
+            <h2 className="kanban-columna-titulo">{col.titulo}</h2>
+            <span className="kanban-columna-contador">
+              {listaTarjetas.length}
+            </span>
+          </div>
+        )}
+
+        <div className="kanban-columna-acciones">
+          <button
+            type="button"
+            className="btn-icono-columna"
+            onClick={() => onIniciarEdicionColumna(col)}
+            title="Renombrar lista"
+            aria-label={`Renombrar lista ${col.titulo}`}
+          >
+            <Pencil size={14} />
+          </button>
+          <button
+            type="button"
+            className="btn-icono-columna peligro"
+            onClick={() => onEliminarColumna(col)}
+            title="Eliminar lista"
+            aria-label={`Eliminar lista ${col.titulo}`}
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
+      </header>
+
+      <div className="kanban-tarjetas-lista">
+        {listaTarjetas.length === 0 && !creandoEnEstaColumna ? (
+          <div className="kanban-columna-vacia">
+            Arrastra una tarjeta aquí o crea una nueva actividad.
+          </div>
+        ) : (
+          listaTarjetas.map((tarjeta) => (
+            <TarjetaKanban
+              key={tarjeta.id}
+              tarjeta={tarjeta}
+              estaArrastrando={tarjetaArrastrada?.id === tarjeta.id}
+              indicadorAntes={
+                objetivoDrop?.tarjetaId === tarjeta.id &&
+                objetivoDrop?.posicion === "antes"
+              }
+              indicadorDespues={
+                objetivoDrop?.tarjetaId === tarjeta.id &&
+                objetivoDrop?.posicion === "despues"
+              }
+              onDragStart={onDragStartTarjeta}
+              onDragEnd={onDragEndTarjeta}
+              onDragOverTarjeta={onDragOverTarjeta}
+              onDropEnTarjeta={onDropEnTarjeta}
+              onAbrirDetalle={onAbrirDetalleTarjeta}
+              onEliminar={onEliminarTarjeta}
+            />
+          ))
+        )}
+
+        {creandoEnEstaColumna && (
+          <div className="kanban-inline-creator">
+            <textarea
+              ref={textareaInlineRef}
+              rows={2}
+              maxLength={150}
+              aria-label="Título de la nueva tarjeta"
+              placeholder="Escribe un título y presiona Enter..."
+              value={tituloTarjetaInline}
+              onChange={(e) => onChangeTituloInline(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  void onCrearTarjetaInline(col.id);
+                }
+                if (e.key === "Escape") {
+                  onCancelarCreacionInline();
+                }
+              }}
+            />
+            <div className="kanban-inline-acciones">
+              <button
+                type="button"
+                className="btn-kanban-primario compacto"
+                disabled={creandoInline || !tituloTarjetaInline.trim()}
+                onClick={() => {
+                  void onCrearTarjetaInline(col.id);
+                }}
+              >
+                {creandoInline ? "Añadiendo..." : "Añadir tarjeta"}
+              </button>
+              <button
+                type="button"
+                className="btn-cerrar-inline"
+                onClick={onCancelarCreacionInline}
+                aria-label="Cancelar creación de tarjeta"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {!creandoEnEstaColumna && (
+        <button
+          type="button"
+          className={`btn-agregar-tarjeta ${
+            limiteTarjetasAlcanzado ? "cupo-completo" : ""
+          }`}
+          onClick={() => onAbrirCreacionInline(col.id)}
+        >
+          <Plus size={15} />
+          <span>Añadir tarjeta</span>
+        </button>
+      )}
+    </section>
   );
 }
 
@@ -221,7 +473,9 @@ function ModalEditorTarjeta({
     setEtiqueta(tarjetaEditando.etiqueta || "");
     setColorEtiqueta(tarjetaEditando.color_etiqueta || "#a855f7");
     setFechaLimite(tarjetaEditando.fecha_limite || "");
-    setChecklist(Array.isArray(tarjetaEditando.checklist) ? tarjetaEditando.checklist : []);
+    setChecklist(
+      Array.isArray(tarjetaEditando.checklist) ? tarjetaEditando.checklist : []
+    );
     setNuevoPasoTexto("");
   }, [abierto, tarjetaEditando]);
 
@@ -264,23 +518,24 @@ function ModalEditorTarjeta({
       });
     }
 
-    onGuardar({
+    void onGuardar({
       titulo: titulo.trim(),
       descripcion: descripcion.trim(),
       etiqueta: etiqueta.trim(),
       color_etiqueta: colorEtiqueta,
       fecha_limite: fechaLimite || null,
-      limpiar_fecha_limite: Boolean(tarjetaEditando.fecha_limite && !fechaLimite),
+      limpiar_fecha_limite: Boolean(
+        tarjetaEditando.fecha_limite && !fechaLimite
+      ),
       checklist: checklistFinal,
     });
   };
 
   return (
-    <div className="kanban-modal-backdrop" role="presentation">
-      <div
+    <div className="kanban-modal-backdrop">
+      <dialog
+        open
         className="kanban-modal"
-        role="dialog"
-        aria-modal="true"
         aria-labelledby="modal-tarjeta-titulo"
       >
         <div className="kanban-modal-header">
@@ -297,7 +552,9 @@ function ModalEditorTarjeta({
 
         <form onSubmit={handleSubmit} className="kanban-modal-form">
           <div className="kanban-campo">
-            <label htmlFor="kanban-input-titulo">Título de la actividad *</label>
+            <label htmlFor="kanban-input-titulo">
+              Título de la actividad *
+            </label>
             <input
               id="kanban-input-titulo"
               type="text"
@@ -322,12 +579,17 @@ function ModalEditorTarjeta({
 
           <div className="kanban-campo">
             <div className="kanban-checklist-header">
-              <label htmlFor="kanban-input-nuevo-paso" className="kanban-checklist-titulo">
+              <label
+                htmlFor="kanban-input-nuevo-paso"
+                className="kanban-checklist-titulo"
+              >
                 <ListChecks size={15} />
                 <span>Lista de pasos (Checklist)</span>
               </label>
               {progreso.total > 0 && (
-                <span className="kanban-checklist-porcentaje">{progreso.porcentaje}%</span>
+                <span className="kanban-checklist-porcentaje">
+                  {progreso.porcentaje}%
+                </span>
               )}
             </div>
 
@@ -451,7 +713,9 @@ function ModalEditorTarjeta({
                 <button
                   key={c.hex}
                   type="button"
-                  className={`kanban-color-btn ${colorEtiqueta === c.hex ? "seleccionado" : ""}`}
+                  className={`kanban-color-btn ${
+                    colorEtiqueta === c.hex ? "seleccionado" : ""
+                  }`}
                   style={{ backgroundColor: c.hex }}
                   onClick={() => setColorEtiqueta(c.hex)}
                   title={c.nombre}
@@ -481,7 +745,7 @@ function ModalEditorTarjeta({
             </button>
           </div>
         </form>
-      </div>
+      </dialog>
     </div>
   );
 }
@@ -491,6 +755,7 @@ export default function MiTablero() {
   const { showToast } = useToast();
   const { showModal } = useModal();
   const apiUrl = import.meta.env.VITE_API_URL;
+  const inputNuevaListaRef = useRef(null);
 
   const [columnas, setColumnas] = useState([]);
   const [tarjetas, setTarjetas] = useState([]);
@@ -532,11 +797,17 @@ export default function MiTablero() {
     [user?.token]
   );
 
-  const cargarTablero = useCallback(() => {
-    if (!user?.token) return;
+  useEffect(() => {
+    if (!apiUrl || !user?.token) {
+      setCargando(false);
+      return undefined;
+    }
+
+    const controller = new AbortController();
     setCargando(true);
 
     fetch(`${apiUrl}/kanban`, {
+      signal: controller.signal,
       headers: { Authorization: `Bearer ${user.token}` },
     })
       .then((res) => {
@@ -544,29 +815,41 @@ export default function MiTablero() {
         return res.json();
       })
       .then((data) => {
-        setColumnas(data.columnas || []);
-        setTarjetas(data.tarjetas || []);
+        setColumnas(Array.isArray(data.columnas) ? data.columnas : []);
+        setTarjetas(Array.isArray(data.tarjetas) ? data.tarjetas : []);
         if (data.limites) {
           setLimites(data.limites);
         }
-        setCargando(false);
       })
-      .catch(() => {
+      .catch((err) => {
+        if (err?.name === "AbortError") return;
         showToast("Error al cargar tu tablero", "error");
-        setCargando(false);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setCargando(false);
+        }
       });
+
+    return () => {
+      controller.abort();
+    };
   }, [apiUrl, user?.token, showToast]);
 
   useEffect(() => {
-    cargarTablero();
-  }, [cargarTablero]);
+    if (creandoColumna) {
+      inputNuevaListaRef.current?.focus();
+    }
+  }, [creandoColumna]);
 
   const tarjetasPorColumna = useMemo(() => {
     const mapa = new Map();
     for (const col of columnas) {
       mapa.set(col.id, []);
     }
-    const ordenadas = [...tarjetas].sort((a, b) => a.posicion - b.posicion || a.id - b.id);
+    const ordenadas = [...tarjetas].sort(
+      (a, b) => a.posicion - b.posicion || a.id - b.id
+    );
     for (const t of ordenadas) {
       if (mapa.has(t.columna_id)) {
         mapa.get(t.columna_id).push(t);
@@ -596,7 +879,6 @@ export default function MiTablero() {
     showModal({
       title: "Capacidad máxima alcanzada",
       message: `Actualmente tienes un límite de ${maximo} ${elementoTexto} en tu tablero. ${sugerencia}`,
-      onConfirm: () => {},
     });
   };
 
@@ -610,56 +892,79 @@ export default function MiTablero() {
     setNuevoColorColumna("#a855f7");
   };
 
-  const handleGuardarNuevaColumna = (e) => {
+  const handleGuardarNuevaColumna = async (e) => {
     e.preventDefault();
     const titulo = nuevoTituloColumna.trim();
-    if (!titulo || guardandoColumna) return;
+    if (!titulo || guardandoColumna || !apiUrl) return;
 
     setGuardandoColumna(true);
-    fetch(`${apiUrl}/kanban/columnas`, {
-      method: "POST",
-      headers: headersAuth,
-      body: JSON.stringify({ titulo, color: nuevoColorColumna }),
-    })
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "No se pudo crear la lista");
-        return data;
-      })
-      .then((nuevaCol) => {
-        setColumnas((prev) => [...prev, nuevaCol]);
-        setCreandoColumna(false);
-        setNuevoTituloColumna("");
-        showToast("Lista creada", "success");
-      })
-      .catch((err) => {
-        showToast(err.message, "error");
-      })
-      .finally(() => setGuardandoColumna(false));
+    try {
+      const res = await fetch(`${apiUrl}/kanban/columnas`, {
+        method: "POST",
+        headers: headersAuth,
+        body: JSON.stringify({ titulo, color: nuevoColorColumna }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || "No se pudo crear la lista");
+      }
+      setColumnas((prev) => [...prev, data]);
+      setCreandoColumna(false);
+      setNuevoTituloColumna("");
+      showToast("Lista creada", "success");
+    } catch (err) {
+      showToast(err.message || "No se pudo crear la lista", "error");
+    } finally {
+      setGuardandoColumna(false);
+    }
   };
 
-  const handleGuardarRenombreColumna = (columnaId) => {
+  const handleGuardarRenombreColumna = async (columnaId) => {
     const titulo = tituloColumnaEditado.trim();
     setColumnaEditandoId(null);
-    if (!titulo) return;
+    if (!titulo || !apiUrl) return;
 
     const prevColumnas = columnas;
     setColumnas((prev) =>
       prev.map((c) => (c.id === columnaId ? { ...c, titulo } : c))
     );
 
-    fetch(`${apiUrl}/kanban/columnas/${columnaId}`, {
-      method: "PATCH",
-      headers: headersAuth,
-      body: JSON.stringify({ titulo }),
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error("No se pudo actualizar la lista");
-      })
-      .catch(() => {
-        setColumnas(prevColumnas);
-        showToast("No se pudo renombrar la lista", "error");
+    try {
+      const res = await fetch(`${apiUrl}/kanban/columnas/${columnaId}`, {
+        method: "PATCH",
+        headers: headersAuth,
+        body: JSON.stringify({ titulo }),
       });
+      if (!res.ok) {
+        throw new Error("No se pudo actualizar la lista");
+      }
+    } catch {
+      setColumnas(prevColumnas);
+      showToast("No se pudo renombrar la lista", "error");
+    }
+  };
+
+  const ejecutarEliminacionColumna = async (columnaId) => {
+    if (!apiUrl || !user?.token) return;
+    const prevColumnas = columnas;
+    const prevTarjetas = tarjetas;
+    setColumnas((prev) => prev.filter((c) => c.id !== columnaId));
+    setTarjetas((prev) => prev.filter((t) => t.columna_id !== columnaId));
+
+    try {
+      const res = await fetch(`${apiUrl}/kanban/columnas/${columnaId}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${user.token}` },
+      });
+      if (!res.ok) {
+        throw new Error("Error al eliminar la lista");
+      }
+      showToast("Lista eliminada", "success");
+    } catch {
+      setColumnas(prevColumnas);
+      setTarjetas(prevTarjetas);
+      showToast("No se pudo eliminar la lista", "error");
+    }
   };
 
   const handleEliminarColumna = (columna) => {
@@ -673,29 +978,11 @@ export default function MiTablero() {
       title: `¿Eliminar la lista "${columna.titulo}"?`,
       message: `Esta acción no se puede deshacer.${detalleExtra}`,
       onConfirm: () => {
-        const prevColumnas = columnas;
-        const prevTarjetas = tarjetas;
-        setColumnas((prev) => prev.filter((c) => c.id !== columna.id));
-        setTarjetas((prev) => prev.filter((t) => t.columna_id !== columna.id));
-
-        fetch(`${apiUrl}/kanban/columnas/${columna.id}`, {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${user.token}` },
-        })
-          .then((res) => {
-            if (!res.ok) throw new Error("Error al eliminar la lista");
-            showToast("Lista eliminada", "success");
-          })
-          .catch(() => {
-            setColumnas(prevColumnas);
-            setTarjetas(prevTarjetas);
-            showToast("No se pudo eliminar la lista", "error");
-          });
+        void ejecutarEliminacionColumna(columna.id);
       },
     });
   };
 
-  /* Creación rápida inline de tarjeta */
   const handleAbrirCreacionInline = (columnaId) => {
     if (limiteTarjetasAlcanzado) {
       mostrarAvisoLimite("tarjetas");
@@ -705,9 +992,9 @@ export default function MiTablero() {
     setTituloTarjetaInline("");
   };
 
-  const handleCrearTarjetaInline = (columnaId) => {
+  const handleCrearTarjetaInline = async (columnaId) => {
     const titulo = tituloTarjetaInline.trim();
-    if (!titulo || creandoInline) return;
+    if (!titulo || creandoInline || !apiUrl) return;
 
     if (limiteTarjetasAlcanzado) {
       setColumnaInlineId(null);
@@ -719,64 +1006,87 @@ export default function MiTablero() {
     const colorPorDefecto = columna?.color || "#a855f7";
 
     setCreandoInline(true);
-    fetch(`${apiUrl}/kanban/tarjetas`, {
-      method: "POST",
-      headers: headersAuth,
-      body: JSON.stringify({
-        columna_id: columnaId,
-        titulo,
-        color_etiqueta: colorPorDefecto,
-      }),
-    })
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "No se pudo crear la tarjeta");
-        return data;
-      })
-      .then((tarjetaCreada) => {
-        const totalSiguiente = tarjetas.length + 1;
-        setTarjetas((prev) => [...prev, tarjetaCreada]);
-        setTituloTarjetaInline("");
-        if (
-          !limites.ilimitado &&
-          limites.max_tarjetas !== null &&
-          totalSiguiente >= limites.max_tarjetas
-        ) {
-          setColumnaInlineId(null);
-        }
-        showToast("Tarjeta añadida", "success");
-      })
-      .catch((err) => {
-        showToast(err.message, "error");
-      })
-      .finally(() => setCreandoInline(false));
+    try {
+      const res = await fetch(`${apiUrl}/kanban/tarjetas`, {
+        method: "POST",
+        headers: headersAuth,
+        body: JSON.stringify({
+          columna_id: columnaId,
+          titulo,
+          color_etiqueta: colorPorDefecto,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || "No se pudo crear la tarjeta");
+      }
+
+      const totalSiguiente = tarjetas.length + 1;
+      setTarjetas((prev) => [...prev, data]);
+      setTituloTarjetaInline("");
+      if (
+        !limites.ilimitado &&
+        limites.max_tarjetas !== null &&
+        totalSiguiente >= limites.max_tarjetas
+      ) {
+        setColumnaInlineId(null);
+      }
+      showToast("Tarjeta añadida", "success");
+    } catch (err) {
+      showToast(err.message || "No se pudo crear la tarjeta", "error");
+    } finally {
+      setCreandoInline(false);
+    }
   };
 
-  const handleGuardarDetalleTarjeta = (payload) => {
-    if (!tarjetaEditando || guardandoTarjeta) return;
+  const handleGuardarDetalleTarjeta = async (payload) => {
+    if (!tarjetaEditando || guardandoTarjeta || !apiUrl) return;
     setGuardandoTarjeta(true);
 
-    fetch(`${apiUrl}/kanban/tarjetas/${tarjetaEditando.id}`, {
-      method: "PATCH",
-      headers: headersAuth,
-      body: JSON.stringify(payload),
-    })
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "No se pudo guardar la tarjeta");
-        return data;
-      })
-      .then((tarjetaGuardada) => {
-        setTarjetas((prev) =>
-          prev.map((t) => (t.id === tarjetaGuardada.id ? tarjetaGuardada : t))
-        );
-        setTarjetaEditando(null);
-        showToast("Actividad actualizada", "success");
-      })
-      .catch((err) => {
-        showToast(err.message, "error");
-      })
-      .finally(() => setGuardandoTarjeta(false));
+    try {
+      const res = await fetch(
+        `${apiUrl}/kanban/tarjetas/${tarjetaEditando.id}`,
+        {
+          method: "PATCH",
+          headers: headersAuth,
+          body: JSON.stringify(payload),
+        }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || "No se pudo guardar la tarjeta");
+      }
+
+      setTarjetas((prev) =>
+        prev.map((t) => (t.id === data.id ? data : t))
+      );
+      setTarjetaEditando(null);
+      showToast("Actividad actualizada", "success");
+    } catch (err) {
+      showToast(err.message || "No se pudo guardar la tarjeta", "error");
+    } finally {
+      setGuardandoTarjeta(false);
+    }
+  };
+
+  const ejecutarEliminacionTarjeta = async (tarjetaId) => {
+    if (!apiUrl || !user?.token) return;
+    const prevTarjetas = tarjetas;
+    setTarjetas((prev) => prev.filter((t) => t.id !== tarjetaId));
+
+    try {
+      const res = await fetch(`${apiUrl}/kanban/tarjetas/${tarjetaId}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${user.token}` },
+      });
+      if (!res.ok) {
+        throw new Error("Error al eliminar tarjeta");
+      }
+      showToast("Tarjeta eliminada", "success");
+    } catch {
+      setTarjetas(prevTarjetas);
+      showToast("No se pudo eliminar la tarjeta", "error");
+    }
   };
 
   const handleEliminarTarjeta = (tarjeta) => {
@@ -784,71 +1094,64 @@ export default function MiTablero() {
       title: "¿Eliminar esta tarjeta?",
       message: `Se quitará "${tarjeta.titulo}" de tu tablero.`,
       onConfirm: () => {
-        const prevTarjetas = tarjetas;
-        setTarjetas((prev) => prev.filter((t) => t.id !== tarjeta.id));
-
-        fetch(`${apiUrl}/kanban/tarjetas/${tarjeta.id}`, {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${user.token}` },
-        })
-          .then((res) => {
-            if (!res.ok) throw new Error("Error al eliminar tarjeta");
-            showToast("Tarjeta eliminada", "success");
-          })
-          .catch(() => {
-            setTarjetas(prevTarjetas);
-            showToast("No se pudo eliminar la tarjeta", "error");
-          });
+        void ejecutarEliminacionTarjeta(tarjeta.id);
       },
     });
   };
 
-  const ejecutarMovimientoTarjeta = (tarjeta, columnaDestinoId, indiceInsercion) => {
-    const listaDestinoSinActual = (tarjetasPorColumna.get(columnaDestinoId) || []).filter(
-      (t) => t.id !== tarjeta.id
-    );
-    const nuevaPosicion = calcularNuevaPosicion(listaDestinoSinActual, indiceInsercion);
+  const ejecutarMovimientoTarjeta = useCallback(
+    async (tarjeta, columnaDestinoId, indiceInsercion) => {
+      if (!apiUrl) return;
+      const listaDestinoSinActual = (
+        tarjetasPorColumna.get(columnaDestinoId) || []
+      ).filter((t) => t.id !== tarjeta.id);
+      const nuevaPosicion = calcularNuevaPosicion(
+        listaDestinoSinActual,
+        indiceInsercion
+      );
 
-    if (
-      tarjeta.columna_id === columnaDestinoId &&
-      Math.abs(tarjeta.posicion - nuevaPosicion) < 0.0001
-    ) {
-      return;
-    }
+      if (
+        tarjeta.columna_id === columnaDestinoId &&
+        Math.abs(tarjeta.posicion - nuevaPosicion) < 0.0001
+      ) {
+        return;
+      }
 
-    const prevTarjetas = tarjetas;
-    setTarjetas((prev) =>
-      prev.map((t) =>
-        t.id === tarjeta.id
-          ? { ...t, columna_id: columnaDestinoId, posicion: nuevaPosicion }
-          : t
-      )
-    );
+      const prevTarjetas = tarjetas;
+      setTarjetas((prev) =>
+        prev.map((t) =>
+          t.id === tarjeta.id
+            ? { ...t, columna_id: columnaDestinoId, posicion: nuevaPosicion }
+            : t
+        )
+      );
 
-    fetch(`${apiUrl}/kanban/tarjetas/${tarjeta.id}/mover`, {
-      method: "PATCH",
-      headers: headersAuth,
-      body: JSON.stringify({
-        columna_id: columnaDestinoId,
-        posicion: nuevaPosicion,
-      }),
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error("Error al mover tarjeta");
-        return res.json();
-      })
-      .then((tarjetaActualizada) => {
+      try {
+        const res = await fetch(`${apiUrl}/kanban/tarjetas/${tarjeta.id}/mover`, {
+          method: "PATCH",
+          headers: headersAuth,
+          body: JSON.stringify({
+            columna_id: columnaDestinoId,
+            posicion: nuevaPosicion,
+          }),
+        });
+        if (!res.ok) {
+          throw new Error("Error al mover tarjeta");
+        }
+        const tarjetaActualizada = await res.json();
         setTarjetas((prev) =>
-          prev.map((t) => (t.id === tarjetaActualizada.id ? tarjetaActualizada : t))
+          prev.map((t) =>
+            t.id === tarjetaActualizada.id ? tarjetaActualizada : t
+          )
         );
-      })
-      .catch(() => {
+      } catch {
         setTarjetas(prevTarjetas);
         showToast("No se pudo guardar la nueva posición", "error");
-      });
-  };
+      }
+    },
+    [apiUrl, tarjetasPorColumna, tarjetas, headersAuth, showToast]
+  );
 
-  /* Drag & Drop de Tarjetas */
   const handleDragStartTarjeta = (e, tarjeta) => {
     e.stopPropagation();
     setTarjetaArrastrada(tarjeta);
@@ -884,19 +1187,23 @@ export default function MiTablero() {
     e.preventDefault();
     e.stopPropagation();
 
-    const listaDestino = (tarjetasPorColumna.get(tarjetaDestino.columna_id) || []).filter(
-      (t) => t.id !== tarjetaArrastrada.id
-    );
+    const listaDestino = (
+      tarjetasPorColumna.get(tarjetaDestino.columna_id) || []
+    ).filter((t) => t.id !== tarjetaArrastrada.id);
     const idxBase = listaDestino.findIndex((t) => t.id === tarjetaDestino.id);
     const desplazar = objetivoDrop?.posicion === "despues" ? 1 : 0;
-    const indiceFinal = idxBase === -1 ? listaDestino.length : idxBase + desplazar;
+    const indiceFinal =
+      idxBase === -1 ? listaDestino.length : idxBase + desplazar;
 
-    ejecutarMovimientoTarjeta(tarjetaArrastrada, tarjetaDestino.columna_id, indiceFinal);
+    void ejecutarMovimientoTarjeta(
+      tarjetaArrastrada,
+      tarjetaDestino.columna_id,
+      indiceFinal
+    );
     setTarjetaArrastrada(null);
     setObjetivoDrop(null);
   };
 
-  /* Drag & Drop de Columnas + caída de tarjeta en columna */
   const handleDragStartColumna = (e, columna) => {
     setColumnaArrastrada(columna);
     setTarjetaArrastrada(null);
@@ -909,42 +1216,53 @@ export default function MiTablero() {
     setObjetivoDropColumna(null);
   };
 
-  const ejecutarMovimientoColumna = (columnaMover, indiceInsercion) => {
-    const otrasColumnas = columnas.filter((c) => c.id !== columnaMover.id);
-    const nuevaPosicion = calcularNuevaPosicion(otrasColumnas, indiceInsercion);
+  const ejecutarMovimientoColumna = useCallback(
+    async (columnaMover, indiceInsercion) => {
+      if (!apiUrl) return;
+      const otrasColumnas = columnas.filter((c) => c.id !== columnaMover.id);
+      const nuevaPosicion = calcularNuevaPosicion(
+        otrasColumnas,
+        indiceInsercion
+      );
 
-    if (Math.abs(columnaMover.posicion - nuevaPosicion) < 0.0001) {
-      return;
-    }
+      if (Math.abs(columnaMover.posicion - nuevaPosicion) < 0.0001) {
+        return;
+      }
 
-    const prevColumnas = columnas;
-    const actualizadas = columnas
-      .map((c) => (c.id === columnaMover.id ? { ...c, posicion: nuevaPosicion } : c))
-      .sort((a, b) => a.posicion - b.posicion || a.id - b.id);
+      const prevColumnas = columnas;
+      const actualizadas = columnas
+        .map((c) =>
+          c.id === columnaMover.id ? { ...c, posicion: nuevaPosicion } : c
+        )
+        .sort((a, b) => a.posicion - b.posicion || a.id - b.id);
 
-    setColumnas(actualizadas);
+      setColumnas(actualizadas);
 
-    fetch(`${apiUrl}/kanban/columnas/${columnaMover.id}/mover`, {
-      method: "PATCH",
-      headers: headersAuth,
-      body: JSON.stringify({ posicion: nuevaPosicion }),
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error("Error al mover lista");
-        return res.json();
-      })
-      .then((colActualizada) => {
+      try {
+        const res = await fetch(
+          `${apiUrl}/kanban/columnas/${columnaMover.id}/mover`,
+          {
+            method: "PATCH",
+            headers: headersAuth,
+            body: JSON.stringify({ posicion: nuevaPosicion }),
+          }
+        );
+        if (!res.ok) {
+          throw new Error("Error al mover lista");
+        }
+        const colActualizada = await res.json();
         setColumnas((prev) =>
           prev
             .map((c) => (c.id === colActualizada.id ? colActualizada : c))
             .sort((a, b) => a.posicion - b.posicion || a.id - b.id)
         );
-      })
-      .catch(() => {
+      } catch {
         setColumnas(prevColumnas);
         showToast("No se pudo reordenar la lista", "error");
-      });
-  };
+      }
+    },
+    [apiUrl, columnas, headersAuth, showToast]
+  );
 
   const handleDragOverColumna = (e, columnaDestino) => {
     if (tarjetaArrastrada) {
@@ -957,23 +1275,29 @@ export default function MiTablero() {
       return;
     }
 
-    if (columnaArrastrada && columnaArrastrada.id !== columnaDestino.id) {
-      e.preventDefault();
-      const rect = e.currentTarget.getBoundingClientRect();
-      const mitadHorizontal = rect.left + rect.width / 2;
-      const lado = e.clientX < mitadHorizontal ? "antes" : "despues";
-      setObjetivoDropColumna({ columnaId: columnaDestino.id, lado });
+    if (!columnaArrastrada || columnaArrastrada.id === columnaDestino.id) {
+      return;
     }
+
+    e.preventDefault();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const mitadHorizontal = rect.left + rect.width / 2;
+    const lado = e.clientX < mitadHorizontal ? "antes" : "despues";
+    setObjetivoDropColumna({ columnaId: columnaDestino.id, lado });
   };
 
   const handleDropEnColumna = (e, columnaDestino) => {
     e.preventDefault();
 
     if (tarjetaArrastrada) {
-      const listaDestino = (tarjetasPorColumna.get(columnaDestino.id) || []).filter(
-        (t) => t.id !== tarjetaArrastrada.id
+      const listaDestino = (
+        tarjetasPorColumna.get(columnaDestino.id) || []
+      ).filter((t) => t.id !== tarjetaArrastrada.id);
+      void ejecutarMovimientoTarjeta(
+        tarjetaArrastrada,
+        columnaDestino.id,
+        listaDestino.length
       );
-      ejecutarMovimientoTarjeta(tarjetaArrastrada, columnaDestino.id, listaDestino.length);
       setTarjetaArrastrada(null);
       setObjetivoDrop(null);
       return;
@@ -984,7 +1308,7 @@ export default function MiTablero() {
       const idxBase = otras.findIndex((c) => c.id === columnaDestino.id);
       const desplazar = objetivoDropColumna?.lado === "despues" ? 1 : 0;
       const indiceFinal = idxBase === -1 ? otras.length : idxBase + desplazar;
-      ejecutarMovimientoColumna(columnaArrastrada, indiceFinal);
+      void ejecutarMovimientoColumna(columnaArrastrada, indiceFinal);
     }
 
     setColumnaArrastrada(null);
@@ -1010,7 +1334,8 @@ export default function MiTablero() {
         <div>
           <h1 className="tablero-titulo">Mi Tablero de Estudio</h1>
           <p className="tablero-subtitulo">
-            Organiza tus temas, ejercicios y metas arrastrando tarjetas o listas.
+            Organiza tus temas, ejercicios y metas arrastrando tarjetas o
+            listas.
           </p>
         </div>
 
@@ -1018,14 +1343,16 @@ export default function MiTablero() {
           {!limites.ilimitado && (
             <div
               className={`tablero-cupo-badge ${
-                limiteTarjetasAlcanzado || limiteColumnasAlcanzado ? "lleno" : ""
+                limiteTarjetasAlcanzado || limiteColumnasAlcanzado
+                  ? "lleno"
+                  : ""
               }`}
               title="Capacidad actual de tu tablero"
             >
               <Info size={14} />
               <span>
-                {tarjetas.length}/{limites.max_tarjetas} tarjetas · {columnas.length}/
-                {limites.max_columnas} listas
+                {tarjetas.length}/{limites.max_tarjetas} tarjetas ·{" "}
+                {columnas.length}/{limites.max_columnas} listas
               </span>
             </div>
           )}
@@ -1044,196 +1371,73 @@ export default function MiTablero() {
       </header>
 
       <div className="tablero-pizarra">
-        {columnas.map((col) => {
-          const listaTarjetas = tarjetasPorColumna.get(col.id) || [];
-          const esColumnaDestinoTarjeta = objetivoDrop?.columnaId === col.id;
-          const esColumnaArrastrada = columnaArrastrada?.id === col.id;
-          const dropColAntes =
-            objetivoDropColumna?.columnaId === col.id &&
-            objetivoDropColumna?.lado === "antes";
-          const dropColDespues =
-            objetivoDropColumna?.columnaId === col.id &&
-            objetivoDropColumna?.lado === "despues";
-
-          return (
-            <section
-              key={col.id}
-              className={[
-                "kanban-columna",
-                esColumnaDestinoTarjeta ? "columna-activa-drop" : "",
-                esColumnaArrastrada ? "columna-arrastrando" : "",
-                dropColAntes ? "drop-col-antes" : "",
-                dropColDespues ? "drop-col-despues" : "",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              onDragOver={(e) => handleDragOverColumna(e, col)}
-              onDrop={(e) => handleDropEnColumna(e, col)}
-            >
-              <div
-                draggable={columnaEditandoId !== col.id}
-                className="kanban-columna-header"
-                style={{ borderTopColor: col.color }}
-                onDragStart={(e) => handleDragStartColumna(e, col)}
-                onDragEnd={handleDragEndColumna}
-                title="Arrastra el encabezado para reordenar esta lista"
-              >
-                {columnaEditandoId === col.id ? (
-                  <input
-                    type="text"
-                    className="input-renombrar-columna"
-                    maxLength={80}
-                    value={tituloColumnaEditado}
-                    autoFocus
-                    aria-label="Nuevo nombre de lista"
-                    onChange={(e) => setTituloColumnaEditado(e.target.value)}
-                    onBlur={() => handleGuardarRenombreColumna(col.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleGuardarRenombreColumna(col.id);
-                      if (e.key === "Escape") setColumnaEditandoId(null);
-                    }}
-                  />
-                ) : (
-                  <div className="kanban-columna-titulo-wrap">
-                    <span
-                      className="kanban-columna-punto"
-                      style={{ backgroundColor: col.color }}
-                    />
-                    <h2 className="kanban-columna-titulo">{col.titulo}</h2>
-                    <span className="kanban-columna-contador">{listaTarjetas.length}</span>
-                  </div>
-                )}
-
-                <div className="kanban-columna-acciones">
-                  <button
-                    type="button"
-                    className="btn-icono-columna"
-                    onClick={() => {
-                      setColumnaEditandoId(col.id);
-                      setTituloColumnaEditado(col.titulo);
-                    }}
-                    title="Renombrar lista"
-                    aria-label={`Renombrar lista ${col.titulo}`}
-                  >
-                    <Pencil size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-icono-columna peligro"
-                    onClick={() => handleEliminarColumna(col)}
-                    title="Eliminar lista"
-                    aria-label={`Eliminar lista ${col.titulo}`}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="kanban-tarjetas-lista">
-                {listaTarjetas.length === 0 && columnaInlineId !== col.id ? (
-                  <div className="kanban-columna-vacia">
-                    Arrastra una tarjeta aquí o crea una nueva actividad.
-                  </div>
-                ) : (
-                  listaTarjetas.map((tarjeta) => (
-                    <TarjetaKanban
-                      key={tarjeta.id}
-                      tarjeta={tarjeta}
-                      estaArrastrando={tarjetaArrastrada?.id === tarjeta.id}
-                      indicadorAntes={
-                        objetivoDrop?.tarjetaId === tarjeta.id &&
-                        objetivoDrop?.posicion === "antes"
-                      }
-                      indicadorDespues={
-                        objetivoDrop?.tarjetaId === tarjeta.id &&
-                        objetivoDrop?.posicion === "despues"
-                      }
-                      onDragStart={handleDragStartTarjeta}
-                      onDragEnd={handleDragEndTarjeta}
-                      onDragOverTarjeta={handleDragOverTarjeta}
-                      onDropEnTarjeta={handleDropEnTarjeta}
-                      onAbrirDetalle={(t) => setTarjetaEditando(t)}
-                      onEliminar={handleEliminarTarjeta}
-                    />
-                  ))
-                )}
-
-                {columnaInlineId === col.id && (
-                  <div className="kanban-inline-creator">
-                    <textarea
-                      rows={2}
-                      maxLength={150}
-                      autoFocus
-                      aria-label="Título de la nueva tarjeta"
-                      placeholder="Escribe un título y presiona Enter..."
-                      value={tituloTarjetaInline}
-                      onChange={(e) => setTituloTarjetaInline(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          handleCrearTarjetaInline(col.id);
-                        }
-                        if (e.key === "Escape") {
-                          setColumnaInlineId(null);
-                          setTituloTarjetaInline("");
-                        }
-                      }}
-                    />
-                    <div className="kanban-inline-acciones">
-                      <button
-                        type="button"
-                        className="btn-kanban-primario compacto"
-                        disabled={creandoInline || !tituloTarjetaInline.trim()}
-                        onClick={() => handleCrearTarjetaInline(col.id)}
-                      >
-                        {creandoInline ? "Añadiendo..." : "Añadir tarjeta"}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-cerrar-inline"
-                        onClick={() => {
-                          setColumnaInlineId(null);
-                          setTituloTarjetaInline("");
-                        }}
-                        aria-label="Cancelar creación de tarjeta"
-                      >
-                        <X size={16} />
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {columnaInlineId !== col.id && (
-                <button
-                  type="button"
-                  className={`btn-agregar-tarjeta ${
-                    limiteTarjetasAlcanzado ? "cupo-completo" : ""
-                  }`}
-                  onClick={() => handleAbrirCreacionInline(col.id)}
-                >
-                  <Plus size={15} />
-                  <span>Añadir tarjeta</span>
-                </button>
-              )}
-            </section>
-          );
-        })}
+        {columnas.map((col) => (
+          <ColumnaKanban
+            key={col.id}
+            col={col}
+            listaTarjetas={tarjetasPorColumna.get(col.id) || []}
+            esColumnaDestinoTarjeta={objetivoDrop?.columnaId === col.id}
+            esColumnaArrastrada={columnaArrastrada?.id === col.id}
+            dropColAntes={
+              objetivoDropColumna?.columnaId === col.id &&
+              objetivoDropColumna?.lado === "antes"
+            }
+            dropColDespues={
+              objetivoDropColumna?.columnaId === col.id &&
+              objetivoDropColumna?.lado === "despues"
+            }
+            editandoEstaColumna={columnaEditandoId === col.id}
+            tituloColumnaEditado={tituloColumnaEditado}
+            onChangeTituloEditado={setTituloColumnaEditado}
+            onIniciarEdicionColumna={(columna) => {
+              setColumnaEditandoId(columna.id);
+              setTituloColumnaEditado(columna.titulo);
+            }}
+            onGuardarRenombreColumna={handleGuardarRenombreColumna}
+            onCancelarEdicionColumna={() => setColumnaEditandoId(null)}
+            onEliminarColumna={handleEliminarColumna}
+            onDragStartColumna={handleDragStartColumna}
+            onDragEndColumna={handleDragEndColumna}
+            onDragOverColumna={handleDragOverColumna}
+            onDropEnColumna={handleDropEnColumna}
+            tarjetaArrastrada={tarjetaArrastrada}
+            objetivoDrop={objetivoDrop}
+            onDragStartTarjeta={handleDragStartTarjeta}
+            onDragEndTarjeta={handleDragEndTarjeta}
+            onDragOverTarjeta={handleDragOverTarjeta}
+            onDropEnTarjeta={handleDropEnTarjeta}
+            onAbrirDetalleTarjeta={(t) => setTarjetaEditando(t)}
+            onEliminarTarjeta={handleEliminarTarjeta}
+            creandoEnEstaColumna={columnaInlineId === col.id}
+            tituloTarjetaInline={tituloTarjetaInline}
+            creandoInline={creandoInline}
+            limiteTarjetasAlcanzado={limiteTarjetasAlcanzado}
+            onChangeTituloInline={setTituloTarjetaInline}
+            onAbrirCreacionInline={handleAbrirCreacionInline}
+            onCrearTarjetaInline={handleCrearTarjetaInline}
+            onCancelarCreacionInline={() => {
+              setColumnaInlineId(null);
+              setTituloTarjetaInline("");
+            }}
+          />
+        ))}
 
         {creandoColumna && (
           <form
             className="kanban-columna form-nueva-columna"
-            onSubmit={handleGuardarNuevaColumna}
+            onSubmit={(e) => {
+              void handleGuardarNuevaColumna(e);
+            }}
           >
             <label htmlFor="input-nueva-lista" className="kanban-label-texto">
               Nombre de la lista
             </label>
             <input
+              ref={inputNuevaListaRef}
               id="input-nueva-lista"
               type="text"
               maxLength={80}
               required
-              autoFocus
               placeholder="Ej. Simulacros, Dudas..."
               value={nuevoTituloColumna}
               onChange={(e) => setNuevoTituloColumna(e.target.value)}

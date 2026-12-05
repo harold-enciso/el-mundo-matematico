@@ -78,6 +78,72 @@ function formatearDificultad(clave) {
   return ETIQUETAS_DIFICULTAD[clave.toLowerCase()] || clave;
 }
 
+function TarjetaResumenJuego({ juego, datos, limiteSlots }) {
+  const IconoComponente = juego.Icono;
+  const tieneMarca = Boolean(datos);
+
+  return (
+    <article className={`juego-resumen-card ${tieneMarca ? "activo" : ""}`}>
+      <div className="juego-resumen-head">
+        <div className="juego-resumen-titulo-box">
+          <span className="juego-resumen-icono">
+            <IconoComponente size={20} />
+          </span>
+          <div>
+            <h3>{juego.nombre}</h3>
+            <span className="juego-resumen-categoria">{juego.categoria}</span>
+          </div>
+        </div>
+
+        <span
+          className={`juego-estado-pill ${
+            tieneMarca ? "completado" : "pendiente"
+          }`}
+        >
+          {tieneMarca
+            ? `${datos.partidas_guardadas}/${limiteSlots} slots`
+            : "Sin récord"}
+        </span>
+      </div>
+
+      {tieneMarca ? (
+        <div className="juego-resumen-metricas">
+          <div className="juego-metrica-fila">
+            <span>Mejor puntaje</span>
+            <strong className="texto-puntaje">
+              {datos.mejor_puntaje.toLocaleString("es-PE")} pts
+            </strong>
+          </div>
+          <div className="juego-metrica-fila">
+            <span>Tiempo récord</span>
+            <strong>{formatearTiempo(datos.mejor_tiempo_segundos)}</strong>
+          </div>
+          <div className="juego-metrica-fila">
+            <span>Nivel del récord</span>
+            <strong>{formatearDificultad(datos.dificultad_mejor)}</strong>
+          </div>
+          <div className="juego-metrica-fila">
+            <span>Promedio guardado</span>
+            <strong>
+              {datos.promedio_puntaje.toLocaleString("es-PE")} pts
+            </strong>
+          </div>
+        </div>
+      ) : (
+        <p className="juego-resumen-vacio-texto">
+          Aún no has guardado puntajes en este desafío. Completa una partida
+          para registrar tu primera marca.
+        </p>
+      )}
+
+      <Link to={juego.ruta} className="btn-jugar-tarjeta">
+        <Play size={14} />
+        <span>{tieneMarca ? "Superar récord" : "Jugar ahora"}</span>
+      </Link>
+    </article>
+  );
+}
+
 export default function MisJuegos() {
   const { user } = useContext(UserContext);
   const { showToast } = useToast();
@@ -88,50 +154,61 @@ export default function MisJuegos() {
   const [cargando, setCargando] = useState(true);
   const [filtroJuego, setFiltroJuego] = useState("todos");
 
-  const cargarDashboardJuegos = useCallback(() => {
-    if (!user?.token) {
-      setCargando(false);
-      return;
-    }
-
-    fetch(`${apiUrl}/juegos/dashboard`, {
-      headers: { Authorization: `Bearer ${user.token}` },
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error("Error al cargar estadísticas de juegos");
-        return res.json();
-      })
-      .then((data) => {
-        setDashboardData(data);
-      })
-      .catch(() => {
-        showToast("No se pudo cargar tu historial de juegos", "error");
-      })
-      .finally(() => {
+  const cargarDashboardJuegos = useCallback(
+    async (signal) => {
+      if (!apiUrl || !user?.token) {
         setCargando(false);
-      });
-  }, [apiUrl, user?.token, showToast]);
+        return;
+      }
+
+      try {
+        const res = await fetch(`${apiUrl}/juegos/dashboard`, {
+          signal,
+          headers: { Authorization: `Bearer ${user.token}` },
+        });
+        if (!res.ok) {
+          throw new Error("Error al cargar estadísticas de juegos");
+        }
+        const data = await res.json();
+        setDashboardData(data);
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+        showToast("No se pudo cargar tu historial de juegos", "error");
+      } finally {
+        if (!signal?.aborted) {
+          setCargando(false);
+        }
+      }
+    },
+    [apiUrl, user?.token, showToast]
+  );
 
   useEffect(() => {
-    cargarDashboardJuegos();
+    const controller = new AbortController();
+    void cargarDashboardJuegos(controller.signal);
+
+    return () => {
+      controller.abort();
+    };
   }, [cargarDashboardJuegos]);
 
   const eliminarRegistro = useCallback(
-    (puntajeId) => {
-      if (!user?.token) return;
+    async (puntajeId) => {
+      if (!apiUrl || !user?.token) return;
 
-      fetch(`${apiUrl}/juegos/puntajes/${puntajeId}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${user.token}` },
-      })
-        .then((res) => {
-          if (!res.ok) throw new Error("No se pudo eliminar");
-          showToast("Marca eliminada de tu historial", "info");
-          cargarDashboardJuegos();
-        })
-        .catch(() => {
-          showToast("Error al eliminar la marca", "error");
+      try {
+        const res = await fetch(`${apiUrl}/juegos/puntajes/${puntajeId}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${user.token}` },
         });
+        if (!res.ok) {
+          throw new Error("No se pudo eliminar");
+        }
+        showToast("Marca eliminada de tu historial", "info");
+        await cargarDashboardJuegos();
+      } catch {
+        showToast("Error al eliminar la marca", "error");
+      }
     },
     [apiUrl, user?.token, showToast, cargarDashboardJuegos]
   );
@@ -141,7 +218,9 @@ export default function MisJuegos() {
     showModal({
       title: "Eliminar marca guardada",
       message: `¿Deseas eliminar tu puntaje de ${item.puntaje} pts en ${nombreJuego}? Esta acción liberará un espacio en tu historial.`,
-      onConfirm: () => eliminarRegistro(item.id),
+      onConfirm: () => {
+        void eliminarRegistro(item.id);
+      },
     });
   };
 
@@ -175,7 +254,8 @@ export default function MisJuegos() {
         <div>
           <h1 className="titulo-seccion">Mis Juegos</h1>
           <p className="descripcion-seccion">
-            Consulta tus récords personales, tiempos más rápidos e historial de partidas guardadas.
+            Consulta tus récords personales, tiempos más rápidos e historial de
+            partidas guardadas.
           </p>
         </div>
 
@@ -185,7 +265,6 @@ export default function MisJuegos() {
         </Link>
       </div>
 
-      {/* 1. MÉTRICAS GENERALES */}
       <div className="juegos-kpi-grid">
         <div className="juego-kpi-box">
           <span className="juego-kpi-valor">
@@ -196,11 +275,15 @@ export default function MisJuegos() {
 
         <div className="juego-kpi-box destacado">
           <span className="juego-kpi-valor">
-            {mejorMarca ? `${mejorMarca.puntaje.toLocaleString("es-PE")} pts` : "—"}
+            {mejorMarca
+              ? `${mejorMarca.puntaje.toLocaleString("es-PE")} pts`
+              : "—"}
           </span>
           <span className="juego-kpi-etiqueta">
             {mejorMarca
-              ? `Mejor marca (${NOMBRES_JUEGO_MAP[mejorMarca.juego_id] || mejorMarca.juego_id})`
+              ? `Mejor marca (${
+                  NOMBRES_JUEGO_MAP[mejorMarca.juego_id] || mejorMarca.juego_id
+                })`
               : "Mejor marca histórica"}
           </span>
         </div>
@@ -218,92 +301,29 @@ export default function MisJuegos() {
         </div>
       </div>
 
-      {/* 2. RENDIMIENTO POR JUEGO */}
       <div className="mis-juegos-bloque">
         <h2 className="mis-juegos-subtitulo">Rendimiento por Juego</h2>
 
         <div className="mis-juegos-cards-grid">
-          {CATALOGO_JUEGOS.map((juego) => {
-            const IconoComponente = juego.Icono;
-            const datos = statsPorJuego[juego.id];
-            const tieneMarca = Boolean(datos);
-
-            return (
-              <article
-                key={juego.id}
-                className={`juego-resumen-card ${tieneMarca ? "activo" : ""}`}
-              >
-                <div className="juego-resumen-head">
-                  <div className="juego-resumen-titulo-box">
-                    <span className="juego-resumen-icono">
-                      <IconoComponente size={20} />
-                    </span>
-                    <div>
-                      <h3>{juego.nombre}</h3>
-                      <span className="juego-resumen-categoria">
-                        {juego.categoria}
-                      </span>
-                    </div>
-                  </div>
-
-                  <span
-                    className={`juego-estado-pill ${
-                      tieneMarca ? "completado" : "pendiente"
-                    }`}
-                  >
-                    {tieneMarca
-                      ? `${datos.partidas_guardadas}/${limiteSlots} slots`
-                      : "Sin récord"}
-                  </span>
-                </div>
-
-                {tieneMarca ? (
-                  <div className="juego-resumen-metricas">
-                    <div className="juego-metrica-fila">
-                      <span>Mejor puntaje</span>
-                      <strong className="texto-puntaje">
-                        {datos.mejor_puntaje.toLocaleString("es-PE")} pts
-                      </strong>
-                    </div>
-                    <div className="juego-metrica-fila">
-                      <span>Tiempo récord</span>
-                      <strong>{formatearTiempo(datos.mejor_tiempo_segundos)}</strong>
-                    </div>
-                    <div className="juego-metrica-fila">
-                      <span>Nivel del récord</span>
-                      <strong>{formatearDificultad(datos.dificultad_mejor)}</strong>
-                    </div>
-                    <div className="juego-metrica-fila">
-                      <span>Promedio guardado</span>
-                      <strong>{datos.promedio_puntaje.toLocaleString("es-PE")} pts</strong>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="juego-resumen-vacio-texto">
-                    Aún no has guardado puntajes en este desafío. Completa una partida para registrar tu primera marca.
-                  </p>
-                )}
-
-                <Link to={juego.ruta} className="btn-jugar-tarjeta">
-                  <Play size={14} />
-                  <span>{tieneMarca ? "Superar récord" : "Jugar ahora"}</span>
-                </Link>
-              </article>
-            );
-          })}
+          {CATALOGO_JUEGOS.map((juego) => (
+            <TarjetaResumenJuego
+              key={juego.id}
+              juego={juego}
+              datos={statsPorJuego[juego.id]}
+              limiteSlots={limiteSlots}
+            />
+          ))}
         </div>
       </div>
 
-      {/* 3. HISTORIAL DETALLADO DE MARCAS GUARDADAS */}
       <div className="mis-juegos-bloque">
         <div className="historial-juegos-header">
           <h2 className="mis-juegos-subtitulo">
             Historial de Marcas Guardadas ({historialFiltrado.length})
           </h2>
 
-          <div
+          <fieldset
             className="historial-filtros-grupo"
-            role="group"
             aria-label="Filtrar historial por juego"
           >
             <button
@@ -327,7 +347,7 @@ export default function MisJuegos() {
                 {juego.nombre.split(" ")[0]}
               </button>
             ))}
-          </div>
+          </fieldset>
         </div>
 
         {historialFiltrado.length === 0 ? (
@@ -335,7 +355,8 @@ export default function MisJuegos() {
             <Sparkles size={32} color="#7e22ce" style={{ marginBottom: 8 }} />
             <h3>No hay marcas registradas en esta vista</h3>
             <p>
-              Juega una partida y guarda tu resultado al finalizar para verlo aquí.
+              Juega una partida y guarda tu resultado al finalizar para verlo
+              aquí.
             </p>
             <Link to="/juegos" className="btn-progreso-primario">
               Explorar Juegos →

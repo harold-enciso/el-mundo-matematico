@@ -1,4 +1,4 @@
-import { createContext, useState } from "react";
+import { createContext, useState, useCallback, useMemo } from "react";
 import "./Modal.css";
 
 export const ModalContext = createContext();
@@ -15,21 +15,22 @@ export function ModalProvider({ children }) {
 
   const [isVisible, setIsVisible] = useState(false);
 
-  // Modal normal
-  const showModal = ({ title, message, onConfirm = null, showCancel = true }) => {
-    setModalData({
-      isOpen: true,
-      title,
-      message,
-      onConfirm,
-      showCancel,
-      isLoading: false,
-    });
-    setTimeout(() => setIsVisible(true), 10);
-  };
+  const showModal = useCallback(
+    ({ title, message, onConfirm = null, showCancel = true }) => {
+      setModalData({
+        isOpen: true,
+        title,
+        message,
+        onConfirm,
+        showCancel,
+        isLoading: false,
+      });
+      setTimeout(() => setIsVisible(true), 10);
+    },
+    []
+  );
 
-  // Modal de carga
-  const showLoading = (message = "Procesando...") => {
+  const showLoading = useCallback((message = "Procesando...") => {
     setModalData({
       isOpen: true,
       title: "",
@@ -39,28 +40,33 @@ export function ModalProvider({ children }) {
       isLoading: true,
     });
     setTimeout(() => setIsVisible(true), 10);
-  };
+  }, []);
 
-  const hideModal = () => {
+  const hideModal = useCallback(() => {
     setIsVisible(false);
     setTimeout(() => {
       setModalData((prev) => ({ ...prev, isOpen: false }));
     }, 200);
-  };
+  }, []);
 
-  const hideLoading = () => hideModal();
+  const hideLoading = useCallback(() => {
+    hideModal();
+  }, [hideModal]);
 
-
+  const contextValue = useMemo(
+    () => ({ showModal, hideModal, showLoading, hideLoading }),
+    [showModal, hideModal, showLoading, hideLoading]
+  );
 
   return (
-    <ModalContext.Provider value={{ showModal, hideModal, showLoading, hideLoading }}>
+    <ModalContext.Provider value={contextValue}>
       {children}
       {modalData.isOpen && (
         <div className={isVisible ? "modal-overlay show" : "modal-overlay"}>
           <div className={isVisible ? "modal-content show" : "modal-content"}>
             {modalData.isLoading ? (
               <div className="modal-loading-container">
-                <div className="loading-spinner"></div>
+                <div className="loading-spinner" />
                 <p>{modalData.message}</p>
               </div>
             ) : (
@@ -77,15 +83,20 @@ export function ModalProvider({ children }) {
 
                 <div className="modal-button-zone">
                   {modalData.showCancel && (
-                    <button className="modal-button cancel" onClick={hideModal}>
+                    <button
+                      type="button"
+                      className="modal-button cancel"
+                      onClick={hideModal}
+                    >
                       Cancelar
                     </button>
                   )}
 
                   <button
+                    type="button"
                     className="modal-button confirm"
                     onClick={() => {
-                      if (modalData.onConfirm) modalData.onConfirm();
+                      modalData.onConfirm?.();
                       hideModal();
                     }}
                   >

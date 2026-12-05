@@ -22,10 +22,16 @@ export const DIFICULTADES_SUDOKU = {
   },
 };
 
+function obtenerEnteroAleatorio(maxExclusivo) {
+  const buffer = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(buffer);
+  return Math.floor((buffer[0] / 4294967296) * maxExclusivo);
+}
+
 function mezclarArray(lista) {
   const copia = [...lista];
   for (let i = copia.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = obtenerEnteroAleatorio(i + 1);
     [copia[i], copia[j]] = [copia[j], copia[i]];
   }
   return copia;
@@ -102,7 +108,7 @@ function contarSoluciones(tablero, limite = 2) {
 
 export function generarPartidaSudoku(dificultadClave = "medio") {
   const config = DIFICULTADES_SUDOKU[dificultadClave] || DIFICULTADES_SUDOKU.medio;
-  const solucion = Array.from({ length: 9 }, () => Array(9).fill(0));
+  const solucion = Array.from({ length: 9 }, () => new Array(9).fill(0));
   resolverTablero(solucion);
 
   const inicial = solucion.map((fila) => [...fila]);
@@ -174,12 +180,15 @@ export function evaluarMensajeGuardado({
 
   if (totalActual < limiteSlots) {
     const restantes = limiteSlots - totalActual;
+    const textoEspacios =
+      restantes === 1
+        ? "1 espacio libre disponible"
+        : `${restantes} espacios libres disponibles`;
+
     return {
       titulo: "¡Tablero completado con éxito!",
       mensajePrincipal: `Actualmente tienes ${totalActual} de ${limiteSlots} espacios ocupados en tu historial. ¿Deseas guardar este puntaje?`,
-      notaPequena: `Aún tienes ${restantes} ${
-        restantes === 1 ? "espacio libre" : "espacios libres"
-      } disponible${restantes === 1 ? "" : "s"}, por lo que no perderás ningún puntaje guardado.`,
+      notaPequena: `Aún tienes ${textoEspacios}, por lo que no perderás ningún puntaje guardado.`,
       tipo: "libre",
     };
   }

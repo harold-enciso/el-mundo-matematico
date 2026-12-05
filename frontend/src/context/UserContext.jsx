@@ -1,4 +1,11 @@
-import { createContext, useState, useEffect, useRef, useCallback } from "react";
+import {
+  createContext,
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useMemo,
+} from "react";
 import { useToast } from "./useToast";
 
 export const UserContext = createContext();
@@ -15,7 +22,10 @@ function obtenerExpiracionMs(token) {
   if (!token) return null;
   try {
     const payloadBase64 = token.split(".")[1];
-    const normalizado = payloadBase64.replace(/-/g, "+").replace(/_/g, "/");
+    if (!payloadBase64) return null;
+    const normalizado = payloadBase64
+      .replaceAll("-", "+")
+      .replaceAll("_", "/");
     const payloadJson = JSON.parse(atob(normalizado));
     return payloadJson.exp ? payloadJson.exp * 1000 : null;
   } catch {
@@ -59,20 +69,18 @@ export function UserProvider({ children }) {
     }
   }, [logout, showToast]);
 
-  // Reinicia el bloqueo cuando el usuario vuelve a iniciar sesión
   useEffect(() => {
     if (user?.token) {
       expiracionEnCursoRef.current = false;
     }
   }, [user?.token]);
 
-  // 1. Validación inicial al cargar o refrescar la página
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (!token) {
       setUser(null);
       setCargando(false);
-      return;
+      return undefined;
     }
 
     const expMs = obtenerExpiracionMs(token);
@@ -81,28 +89,36 @@ export function UserProvider({ children }) {
       setUser(null);
       setCargando(false);
       showToast("Tu sesión ha expirado. Inicia sesión nuevamente.", "warning");
-      return;
+      return undefined;
     }
 
-    fetch(meUrl, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    })
-      .then(async (res) => {
+    const controller = new AbortController();
+
+    const validarSesionInicial = async () => {
+      try {
+        const res = await fetch(meUrl, {
+          method: "GET",
+          signal: controller.signal,
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
         if (!res.ok) {
           if (res.status === 401) {
             localStorage.removeItem("token");
             setUser(null);
-            showToast("Tu sesión ha expirado. Inicia sesión nuevamente.", "warning");
+            showToast(
+              "Tu sesión ha expirado. Inicia sesión nuevamente.",
+              "warning"
+            );
           }
-          return null;
+          return;
         }
-        return res.json();
-      })
-      .then((userData) => {
+
+        const userData = await res.json();
         if (!userData) return;
+
         setUser({
           token,
           id: userData.id,
@@ -115,24 +131,34 @@ export function UserProvider({ children }) {
           country: userData.country,
           verified: userData.verified,
         });
-      })
-      .catch(() => {
-        // Error de red temporal: no borra el token
-      })
-      .finally(() => setCargando(false));
+      } catch (err) {
+        if (err?.name === "AbortError") {
+          return;
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setCargando(false);
+        }
+      }
+    };
+
+    void validarSesionInicial();
+
+    return () => {
+      controller.abort();
+    };
   }, [meUrl, showToast]);
 
-  // 2. Temporizador exacto según el campo "exp" del JWT
   useEffect(() => {
-    if (!user?.token) return;
+    if (!user?.token) return undefined;
 
     const expMs = obtenerExpiracionMs(user.token);
-    if (!expMs) return;
+    if (!expMs) return undefined;
 
     const tiempoRestante = expMs - Date.now();
     if (tiempoRestante <= 0) {
       manejarSesionExpirada();
-      return;
+      return undefined;
     }
 
     const timer = setTimeout(() => {
@@ -142,15 +168,15 @@ export function UserProvider({ children }) {
     return () => clearTimeout(timer);
   }, [user?.token, manejarSesionExpirada]);
 
-  // 3. Interceptor global: cualquier clic que dispare una petición 401 bota y avisa
   useEffect(() => {
-    if (!user?.token) return;
+    if (!user?.token) return undefined;
 
     const fetchOriginal = window.fetch;
 
     window.fetch = async (...args) => {
       const response = await fetchOriginal(...args);
-      const urlPeticion = typeof args[0] === "string" ? args[0] : args[0]?.url || "";
+      const urlPeticion =
+        typeof args[0] === "string" ? args[0] : args[0]?.url || "";
 
       if (response.status === 401 && apiUrl && urlPeticion.startsWith(apiUrl)) {
         manejarSesionExpirada();
@@ -164,9 +190,12 @@ export function UserProvider({ children }) {
     };
   }, [user?.token, apiUrl, manejarSesionExpirada]);
 
+  const contextValue = useMemo(
+    () => ({ user, setUser, cargando, logout }),
+    [user, cargando, logout]
+  );
+
   return (
-    <UserContext.Provider value={{ user, setUser, cargando, logout }}>
-      {children}
-    </UserContext.Provider>
+    <UserContext.Provider value={contextValue}>{children}</UserContext.Provider>
   );
 }
