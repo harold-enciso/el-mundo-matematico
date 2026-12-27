@@ -39,7 +39,7 @@
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .btn-refrescar-stats:hover:not(:disabled) {
@@ -166,6 +166,40 @@
   color: #0f172a;
 }
 
+.icono-morado {
+  color: #6d07cc;
+}
+
+/* MINI KPI DE JUEGOS */
+.juegos-mini-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.2rem;
+}
+
+.juegos-mini-kpi {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.75rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.juegos-mini-kpi span {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.juegos-mini-kpi strong {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
 .lista-barras {
   display: flex;
   flex-direction: column;
@@ -179,6 +213,7 @@
   gap: 0.5rem;
   font-size: 0.85rem;
   margin-bottom: 0.35rem;
+  flex-wrap: wrap;
 }
 
 .barra-nombre {
@@ -230,6 +265,10 @@
 
 .barra-fill.completados {
   background-color: #22c55e;
+}
+
+.barra-fill.juegos {
+  background-color: #6366f1;
 }
 
 .leyenda-barras {
@@ -338,12 +377,18 @@
 }
 
 .badge-tasa,
-.badge-estado-user {
+.badge-estado-user,
+.badge-juego {
   display: inline-block;
   padding: 2px 9px;
   border-radius: 999px;
   font-size: 0.76rem;
   font-weight: 700;
+}
+
+.badge-juego {
+  background-color: #eef2ff;
+  color: #4338ca;
 }
 
 .badge-tasa.alta,
@@ -369,6 +414,15 @@
   padding: 2rem;
   text-align: center;
   color: #64748b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-refrescar-stats,
+  .girando,
+  .barra-fill {
+    animation: none;
+    transition: none;
+  }
 }
 
 @media (max-width: 900px) {
