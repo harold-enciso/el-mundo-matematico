@@ -1,18 +1,14 @@
-import smtplib
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
-from email.utils import formataddr
-import requests
 import logging
 import os
 
+import requests
+
 logger = logging.getLogger("email_logger")
-# 1. La URL fija del endpoint de Brevo
 BREVO_API_URL = "https://api.brevo.com/v3/smtp/email"
 
-#Funcion general de envio de correos
+
 def send_email_api_service(email_to: str, subject: str, html_content: str):
-    email_api_key= os.getenv("EMAIL_API_KEY")
+    email_api_key = os.getenv("EMAIL_API_KEY")
     email_from = os.getenv("EMAIL_FROM")
     sender_name = os.getenv("SENDER_NAME")
 
@@ -21,6 +17,9 @@ def send_email_api_service(email_to: str, subject: str, html_content: str):
 
     if not email_from:
         raise ValueError("La variable de entorno EMAIL_FROM no está bien configurada")
+
+    if not sender_name:
+        raise ValueError("La variable de entorno SENDER_NAME no está bien configurada")
 
     payload = {
         "sender": {"name": sender_name, "email": email_from},
@@ -46,15 +45,16 @@ def send_email_api_service(email_to: str, subject: str, html_content: str):
         logger.info("Correo enviado exitosamente a %s", email_to)
         return True
 
-    except Exception as e:
+    except Exception:
         logger.exception("Error al enviar correo vía API de Brevo:")
-        raise e
+        raise
+
 
 def send_verification_email_service(email_to: str, token: str):
     frontend_url = os.getenv("FRONTEND_URL")
     if not frontend_url:
         raise ValueError("La variable de entorno FRONTEND_URL no está configurada")
-    #Usare un link con el token, asi puedo meter tokens mas seguros
+
     verification_link = f"{frontend_url}/verify-email?token={token}"
 
     html_content = f"""
@@ -82,16 +82,11 @@ def send_verification_email_service(email_to: str, token: str):
     )
 
 
-
-
-
-
-
 def send_reset_password_email_service(email_to: str, token: str):
     frontend_url = os.getenv("FRONTEND_URL")
     if not frontend_url:
         raise ValueError("La variable de entorno FRONTEND_URL no está configurada")
-    #Usare un link con el token, asi puedo meter tokens mas seguros
+
     reset_link = f"{frontend_url}/reset-password?token={token}"
 
     html_content = f"""
@@ -113,11 +108,7 @@ def send_reset_password_email_service(email_to: str, token: str):
     """
 
     return send_email_api_service(
-            email_to=email_to,
-            subject="Restablecer contraseña - El Mundo Matemático",
-            html_content=html_content,
-        )
-
-
-
-
+        email_to=email_to,
+        subject="Restablecer contraseña - El Mundo Matemático",
+        html_content=html_content,
+    )

@@ -1,5 +1,6 @@
 from fastapi import HTTPException, status
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from models import Bloque, Curso, Tema
@@ -154,6 +155,17 @@ def eliminar_curso_service(curso_id: str, db: Session):
     return {"message": "Curso eliminado correctamente"}
 
 
+def _aplicar_campos_curso(curso: Curso, datos: dict) -> None:
+    if datos.get("nombre") is not None:
+        nombre_limpio = str(datos["nombre"]).strip()
+        if nombre_limpio:
+            curso.nombre = nombre_limpio
+    if datos.get("descripcion") is not None:
+        curso.descripcion = str(datos["descripcion"]).strip()
+    if datos.get("icono_url") is not None:
+        curso.icono_url = str(datos["icono_url"]).strip() or "📚"
+
+
 def actualizar_curso_service(curso_id: str, datos: dict, db: Session):
     curso = db.query(Curso).filter(Curso.id == curso_id).first()
     if not curso:
@@ -162,13 +174,7 @@ def actualizar_curso_service(curso_id: str, datos: dict, db: Session):
             detail=CURSO_NO_ENCONTRADO,
         )
 
-    if "nombre" in datos and datos["nombre"].strip():
-        curso.nombre = datos["nombre"].strip()
-    if "descripcion" in datos:
-        curso.descripcion = datos["descripcion"].strip()
-    if "icono_url" in datos:
-        curso.icono_url = datos["icono_url"].strip() or "📚"
-
+    _aplicar_campos_curso(curso, datos)
     db.commit()
     db.refresh(curso)
     return curso
@@ -275,20 +281,21 @@ def actualizar_tema_service(curso_id: str, tema_id: str, datos: dict, db: Sessio
             detail="Tema no encontrado en este curso",
         )
 
-    nuevo_slug = str(datos.get("slug", "")).strip()
+    nuevo_slug = str(datos.get("slug") or "").strip()
     if nuevo_slug and nuevo_slug != tema.slug:
         _validar_slug_actualizado(curso_id, tema_id, nuevo_slug, db)
         tema.slug = nuevo_slug
 
-    titulo_limpio = str(datos.get("titulo", "")).strip()
-    if "titulo" in datos and titulo_limpio:
-        tema.titulo = titulo_limpio
-    if "descripcion" in datos:
+    if datos.get("titulo") is not None:
+        titulo_limpio = str(datos["titulo"]).strip()
+        if titulo_limpio:
+            tema.titulo = titulo_limpio
+    if datos.get("descripcion") is not None:
         tema.descripcion = str(datos["descripcion"]).strip()
-
-    duracion_limpia = str(datos.get("duracion_estimada", "")).strip()
-    if "duracion_estimada" in datos and duracion_limpia:
-        tema.duracion_estimada = duracion_limpia
+    if datos.get("duracion_estimada") is not None:
+        duracion_limpia = str(datos["duracion_estimada"]).strip()
+        if duracion_limpia:
+            tema.duracion_estimada = duracion_limpia
 
     db.commit()
     db.refresh(tema)
@@ -351,6 +358,24 @@ def obtener_bloques_por_tema_id_service(curso_id: str, tema_id: str, db: Session
     }
 
 
+def _resolver_id_bloque(tema_id: str, orden: int, id_sugerido: str | None, db: Session) -> str:
+    if id_sugerido and id_sugerido.strip():
+        bloque_id = id_sugerido.strip()
+        if db.query(Bloque).filter(Bloque.id == bloque_id).first():
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Ya existe un bloque con el ID '{bloque_id}'",
+            )
+        return bloque_id
+
+    correlativo = orden
+    candidato = f"b-{tema_id}-{correlativo}"
+    while db.query(Bloque).filter(Bloque.id == candidato).first():
+        correlativo += 1
+        candidato = f"b-{tema_id}-{correlativo}"
+    return candidato
+
+
 def crear_bloque_service(tema_id: str, datos_bloque: dict, db: Session):
     tema = db.query(Tema).filter(Tema.id == tema_id).first()
     if not tema:
@@ -366,7 +391,7 @@ def crear_bloque_service(tema_id: str, datos_bloque: dict, db: Session):
         or 0
     )
     orden = datos_bloque.get("orden") or (max_orden + 1)
-    bloque_id = (datos_bloque.get("id") or f"b-{tema_id}-{orden}").strip()
+    bloque_id = _resolver_id_bloque(tema_id, orden, datos_bloque.get("id"), db)
 
     nuevo_bloque = Bloque(
         id=bloque_id,
@@ -376,9 +401,16 @@ def crear_bloque_service(tema_id: str, datos_bloque: dict, db: Session):
         contenido=datos_bloque.get("contenido") or {},
     )
     db.add(nuevo_bloque)
-    db.commit()
-    db.refresh(nuevo_bloque)
-    return nuevo_bloque
+    try:
+        db.commit()
+        db.refresh(nuevo_bloque)
+        return nuevo_bloque
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="No se pudo crear el bloque por un conflicto de identificador.",
+        ) from exc
 
 
 def actualizar_bloque_service(bloque_id: str, datos_bloque: dict, db: Session):

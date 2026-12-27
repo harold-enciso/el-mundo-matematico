@@ -2,10 +2,12 @@ from datetime import datetime, timedelta, timezone
 import logging
 import secrets
 import string
+
 from fastapi import HTTPException
 from passlib.context import CryptContext
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
+
 from core.security import create_access_token
 from models import User
 from schemas.auth_schema import LoginUser, RegisterUser
@@ -39,47 +41,71 @@ def _asegurar_utc(fecha: datetime | None) -> datetime | None:
     return fecha
 
 
-def register_user_service(data: RegisterUser, db: Session):
-    existing_user = db.query(User).filter(User.email == data.email).first()
+def _normalizar_email(email: str) -> str:
+    return email.strip().lower()
 
-    token = _generar_codigo_temporal()
-    ahora = datetime.now(timezone.utc)
-    expires = ahora + timedelta(hours=24)
-    hashed_password = pwd_context.hash(data.password)
 
-    if existing_user:
-        logger.info("--> 1. Iniciando proceso de registro para: %s", data.email)
-        if existing_user.verified:
-            raise HTTPException(status_code=400, detail="Email ya registrado")
+def _preparar_usuario_registro(
+    email: str,
+    hashed_password: str,
+    token: str,
+    ahora: datetime,
+    expires: datetime,
+    db: Session,
+) -> User:
+    existing_user = db.query(User).filter(User.email == email).first()
 
-        expiracion_actual = _asegurar_utc(existing_user.verification_expires)
-        if (
-            existing_user.verification_code
-            and expiracion_actual
-            and expiracion_actual > ahora
-        ):
-            raise HTTPException(
-                status_code=429,
-                detail="Ya hemos enviado un correo de verificación a esta dirección recientemente. Revisa tu bandeja de entrada o intenta más tarde.",
-            )
-
-        user_to_save = existing_user
-        user_to_save.password_hash = hashed_password
-        user_to_save.verification_code = token
-        user_to_save.verification_expires = expires
-    else:
-        user_to_save = User(
-            email=data.email,
+    if not existing_user:
+        nuevo_usuario = User(
+            email=email,
             password_hash=hashed_password,
             verified=False,
             verification_code=token,
             verification_expires=expires,
         )
-        db.add(user_to_save)
+        db.add(nuevo_usuario)
+        return nuevo_usuario
+
+    logger.info("--> 1. Iniciando proceso de registro para: %s", email)
+    if existing_user.verified:
+        raise HTTPException(status_code=400, detail="Email ya registrado")
+
+    expiracion_actual = _asegurar_utc(existing_user.verification_expires)
+    if (
+        existing_user.verification_code
+        and expiracion_actual
+        and expiracion_actual > ahora
+    ):
+        raise HTTPException(
+            status_code=429,
+            detail="Ya hemos enviado un correo de verificación a esta dirección recientemente. Revisa tu bandeja de entrada o intenta más tarde.",
+        )
+
+    existing_user.password_hash = hashed_password
+    existing_user.verification_code = token
+    existing_user.verification_expires = expires
+    return existing_user
+
+
+def register_user_service(data: RegisterUser, db: Session):
+    email_limpio = _normalizar_email(data.email)
+    token = _generar_codigo_temporal()
+    ahora = datetime.now(timezone.utc)
+    expires = ahora + timedelta(hours=24)
+    hashed_password = pwd_context.hash(data.password)
+
+    _preparar_usuario_registro(
+        email=email_limpio,
+        hashed_password=hashed_password,
+        token=token,
+        ahora=ahora,
+        expires=expires,
+        db=db,
+    )
 
     try:
         logger.info("--> 2. Intentando enviar correo mediante email_service...")
-        send_verification_email_service(data.email, token)
+        send_verification_email_service(email_limpio, token)
         logger.info("--> 3. Correo enviado exitosamente.")
         db.commit()
         return {"message": "Código de verificación enviado, revisa tu correo"}
@@ -130,7 +156,8 @@ def verify_email_service(token: str, db: Session):
 
 
 def login_user_service(data: LoginUser, db: Session):
-    user = db.query(User).filter(User.email == data.email).first()
+    email_limpio = _normalizar_email(data.email)
+    user = db.query(User).filter(User.email == email_limpio).first()
     msg_error = "Credenciales inválidas"
     if not user or not pwd_context.verify(data.password, user.password_hash):
         raise HTTPException(status_code=401, detail=msg_error)
@@ -159,13 +186,28 @@ def login_user_service(data: LoginUser, db: Session):
 def update_user_service(db: Session, user: User, data: dict):
     for field, value in data.items():
         setattr(user, field, value)
-    db.commit()
-    db.refresh(user)
-    return user
+
+    try:
+        db.commit()
+        db.refresh(user)
+        return user
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="El nombre de usuario o dato único ya está en uso.",
+        ) from exc
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Error al actualizar el perfil en la base de datos.",
+        ) from exc
 
 
 def forgot_password_service(email: str, db: Session):
-    user = db.query(User).filter(User.email == email).first()
+    email_limpio = _normalizar_email(email)
+    user = db.query(User).filter(User.email == email_limpio).first()
     if user:
         ahora = datetime.now(timezone.utc)
         expiracion = _asegurar_utc(user.recovery_expires)
@@ -182,7 +224,7 @@ def forgot_password_service(email: str, db: Session):
             send_reset_password_email_service(str(user.email), token)
             db.commit()
         except Exception:
-            logger.exception("Error enviando correo de recuperación a %s", email)
+            logger.exception("Error enviando correo de recuperación a %s", email_limpio)
             db.rollback()
     return {
         "message": "Si el correo está registrado, recibirás un enlace de recuperación de contraseña"

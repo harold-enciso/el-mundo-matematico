@@ -1,5 +1,7 @@
+import math
 import re
 from typing import Any
+
 from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -37,6 +39,10 @@ def _sanitizar_color(color: str | None, respaldo: str = "#a855f7") -> str:
         return respaldo
     limpio = color.strip()
     return limpio if REGEX_COLOR_HEX.match(limpio) else respaldo
+
+
+def _es_posicion_valida(posicion: float) -> bool:
+    return math.isfinite(posicion) and posicion > 0
 
 
 def _sanitizar_checklist(items: list[ChecklistItemSchema] | None) -> list[dict[str, Any]]:
@@ -266,7 +272,7 @@ def actualizar_columna(
 def mover_columna(
     db: Session, usuario: User, columna_id: int, datos: ColumnaMover
 ) -> KanbanColumna:
-    if datos.posicion <= 0:
+    if not _es_posicion_valida(datos.posicion):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="La posición de destino de la lista no es válida.",
@@ -377,7 +383,7 @@ def actualizar_tarjeta(
 def mover_tarjeta(
     db: Session, usuario: User, tarjeta_id: int, datos: TarjetaMover
 ) -> KanbanTarjeta:
-    if datos.posicion <= 0:
+    if not _es_posicion_valida(datos.posicion):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="La posición de destino no es válida.",

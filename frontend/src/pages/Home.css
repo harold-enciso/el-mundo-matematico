@@ -1,5 +1,7 @@
 .landing-container {
   --bg-home-badge: rgba(168, 85, 247, 0.16);
+  --bg-home-badge-amber: rgba(245, 158, 11, 0.1);
+  --border-home-badge-amber: rgba(245, 158, 11, 0.3);
   --bg-home-btn-sec: rgba(255, 255, 255, 0.04);
   --bg-home-btn-sec-hover: rgba(255, 255, 255, 0.1);
   --bg-home-card: rgba(255, 255, 255, 0.03);
@@ -45,11 +47,17 @@
   text-align: left;
 }
 
+.hero-badges-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
 .hero-badge {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  align-self: flex-start;
   background-color: var(--bg-home-badge);
   color: #e9d5ff;
   padding: 0.42rem 0.9rem;
@@ -58,6 +66,41 @@
   font-weight: 700;
   border: 1px solid rgba(168, 85, 247, 0.35);
   line-height: 1.2;
+  white-space: nowrap;
+}
+
+.hero-badge-beta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background-color: var(--bg-home-badge-amber);
+  color: #fbbf24;
+  padding: 0.42rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border: 1px solid var(--border-home-badge-amber);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.hero-beta-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: #fbbf24;
+  flex-shrink: 0;
+  animation: heroBetaPulse 2s ease-in-out infinite;
+}
+
+@keyframes heroBetaPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
 }
 
 .hero-contenido h1 {
@@ -794,6 +837,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .hero-beta-dot,
   .home-btn-primario,
   .home-btn-secundario,
   .home-btn-ver-todo,
@@ -824,10 +868,7 @@
     text-align: center;
   }
 
-  .hero-badge {
-    align-self: center;
-  }
-
+  .hero-badges-row,
   .hero-acciones,
   .hero-checks {
     justify-content: center;

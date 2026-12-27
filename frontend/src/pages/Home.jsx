@@ -14,6 +14,7 @@ import {
   Sparkles,
   Trophy,
   ChevronDown,
+  Hammer,
 } from "lucide-react";
 import { UserContext } from "../context/UserContext";
 import { IconoCurso } from "../components/common/IconoCurso";
@@ -260,9 +261,17 @@ export default function Home() {
       {/* HERO SECTION */}
       <section className="hero-section">
         <div className="hero-contenido">
-          <div className="hero-badge">
-            <Rocket size={16} aria-hidden="true" />
-            <span>Plataforma EdTech 100 % gratuita</span>
+          <div className="hero-badges-row">
+            <div className="hero-badge">
+              <Rocket size={16} aria-hidden="true" />
+              <span>Plataforma EdTech 100 % gratuita</span>
+            </div>
+
+            <div className="hero-badge-beta">
+              <span className="hero-beta-dot" aria-hidden="true" />
+              <Hammer size={13} aria-hidden="true" />
+              <span>En construcción · Beta</span>
+            </div>
           </div>
 
           <h1>Aprende matemáticas con teoría clara, práctica y juegos.</h1>
