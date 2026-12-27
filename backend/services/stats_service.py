@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
-from models import Curso, ProgresoTema, Tema, User
+from models import Curso, ProgresoTema, PuntajeJuego, Tema, User
 
 CLAVE_CURSO_ID = "curso_id"
 CLAVE_CURSO_NOMBRE = "curso_nombre"
@@ -231,6 +231,104 @@ def _obtener_distribucion_paises(db: Session) -> list[dict]:
     ]
 
 
+def _obtener_resumen_juegos(db: Session, hace_7d: datetime) -> dict:
+    total_partidas = db.query(func.count(PuntajeJuego.id)).scalar() or 0
+    jugadores_unicos = (
+        db.query(func.count(func.distinct(PuntajeJuego.user_id))).scalar() or 0
+    )
+    juegos_activos = (
+        db.query(func.count(func.distinct(PuntajeJuego.juego_id))).scalar() or 0
+    )
+    partidas_7d = (
+        db.query(func.count(PuntajeJuego.id))
+        .filter(PuntajeJuego.creado_en >= hace_7d)
+        .scalar()
+        or 0
+    )
+
+    return {
+        "total_partidas": int(total_partidas),
+        "jugadores_unicos": int(jugadores_unicos),
+        "juegos_activos": int(juegos_activos),
+        "partidas_7d": int(partidas_7d),
+    }
+
+
+def _obtener_desglose_juegos(db: Session) -> list[dict]:
+    filas = (
+        db.query(
+            PuntajeJuego.juego_id,
+            func.count(PuntajeJuego.id).label("partidas"),
+            func.count(func.distinct(PuntajeJuego.user_id)).label("jugadores_unicos"),
+            func.max(PuntajeJuego.puntaje).label("mejor_puntaje"),
+            func.avg(PuntajeJuego.puntaje).label("promedio_puntaje"),
+            func.avg(PuntajeJuego.tiempo_segundos).label("promedio_tiempo"),
+            func.coalesce(func.sum(PuntajeJuego.errores), 0).label("total_errores"),
+            func.coalesce(func.sum(PuntajeJuego.pistas_usadas), 0).label("total_pistas"),
+        )
+        .group_by(PuntajeJuego.juego_id)
+        .order_by(func.count(PuntajeJuego.id).desc(), PuntajeJuego.juego_id.asc())
+        .all()
+    )
+
+    return [
+        {
+            "juego_id": row.juego_id,
+            "partidas": int(row.partidas or 0),
+            "jugadores_unicos": int(row.jugadores_unicos or 0),
+            "mejor_puntaje": int(row.mejor_puntaje or 0),
+            "promedio_puntaje": round(float(row.promedio_puntaje or 0)),
+            "promedio_tiempo_segundos": round(float(row.promedio_tiempo or 0)),
+            "total_errores": int(row.total_errores or 0),
+            "total_pistas": int(row.total_pistas or 0),
+        }
+        for row in filas
+    ]
+
+
+def _obtener_top_puntajes_juegos(db: Session) -> list[dict]:
+    filas = (
+        db.query(PuntajeJuego, User)
+        .join(User, User.id == PuntajeJuego.user_id)
+        .order_by(
+            PuntajeJuego.puntaje.desc(),
+            PuntajeJuego.tiempo_segundos.asc(),
+            PuntajeJuego.creado_en.desc(),
+        )
+        .limit(8)
+        .all()
+    )
+
+    return [
+        {
+            "id": registro.id,
+            "juego_id": registro.juego_id,
+            "dificultad": registro.dificultad,
+            "puntaje": int(registro.puntaje or 0),
+            "tiempo_segundos": int(registro.tiempo_segundos or 0),
+            "errores": int(registro.errores or 0),
+            "pistas_usadas": int(registro.pistas_usadas or 0),
+            "creado_en": registro.creado_en,
+            "usuario": {
+                "id": usuario.id,
+                "email": usuario.email,
+                "username": usuario.username,
+                "first_name": usuario.first_name,
+                "last_name": usuario.last_name,
+            },
+        }
+        for registro, usuario in filas
+    ]
+
+
+def _obtener_estadisticas_juegos(db: Session, hace_7d: datetime) -> dict:
+    return {
+        "resumen": _obtener_resumen_juegos(db, hace_7d),
+        "por_juego": _obtener_desglose_juegos(db),
+        "top_puntajes": _obtener_top_puntajes_juegos(db),
+    }
+
+
 def obtener_resumen_analitica_service(db: Session) -> dict:
     ahora_utc = datetime.now(timezone.utc)
     hace_7d = ahora_utc - timedelta(days=7)
@@ -242,4 +340,5 @@ def obtener_resumen_analitica_service(db: Session) -> dict:
         "temas_populares": _obtener_temas_populares(db),
         "paises": _obtener_distribucion_paises(db),
         "ultimas_conexiones": _obtener_ultimas_conexiones(db),
+        "juegos": _obtener_estadisticas_juegos(db, hace_7d),
     }

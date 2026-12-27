@@ -9,12 +9,20 @@ import {
   RefreshCw,
   TrendingUp,
   Layers,
+  Gamepad2,
+  Trophy,
 } from "lucide-react";
 import { UserContext } from "../../../../context/UserContext";
 import { IconoCurso } from "../../../../components/common/IconoCurso";
 import "./GestionEstadisticas.css";
 
 const ZONA_HORARIA_APP = "America/Lima";
+
+const NOMBRES_JUEGOS = {
+  sudoku: "Sudoku Matemático",
+  "domino-fracciones": "Dominó de Fracciones",
+  pentomino: "Pentominó",
+};
 
 function parsearFechaUtc(fechaIso) {
   if (!fechaIso) return null;
@@ -62,6 +70,18 @@ function formatearFechaExacta(fechaIso) {
   });
 }
 
+function formatearDuracion(segundos) {
+  const total = Math.max(0, Math.round(Number(segundos) || 0));
+  const minutos = Math.floor(total / 60);
+  const resto = total % 60;
+  return `${minutos}:${String(resto).padStart(2, "0")}`;
+}
+
+function obtenerNombreJuego(juegoId) {
+  if (!juegoId) return "Juego";
+  return NOMBRES_JUEGOS[juegoId] || juegoId;
+}
+
 function obtenerClaseTasa(tasa) {
   if (tasa >= 60) return "alta";
   if (tasa >= 30) return "media";
@@ -69,12 +89,141 @@ function obtenerClaseTasa(tasa) {
 }
 
 function obtenerNombreUsuario(usuario) {
-  const nombreCompleto = [usuario.first_name, usuario.last_name]
+  const nombreCompleto = [usuario?.first_name, usuario?.last_name]
     .filter(Boolean)
     .join(" ");
   if (nombreCompleto) return nombreCompleto;
-  if (usuario.username) return usuario.username;
-  return usuario.email.split("@")[0];
+  if (usuario?.username) return usuario.username;
+  return usuario?.email?.split("@")[0] || "Usuario";
+}
+
+function SeccionEstadisticasJuegos({ juegos }) {
+  const resumen = juegos?.resumen ?? {
+    total_partidas: 0,
+    jugadores_unicos: 0,
+    juegos_activos: 0,
+    partidas_7d: 0,
+  };
+  const porJuego = Array.isArray(juegos?.por_juego) ? juegos.por_juego : [];
+  const topPuntajes = Array.isArray(juegos?.top_puntajes)
+    ? juegos.top_puntajes
+    : [];
+  const maxPartidas = Math.max(...porJuego.map((item) => item.partidas), 1);
+
+  return (
+    <>
+      <section className="stats-dos-columnas">
+        <article className="stats-panel-card">
+          <div className="panel-card-header">
+            <Gamepad2 size={18} className="icono-morado" />
+            <h2>Actividad por Juego</h2>
+          </div>
+
+          <div className="juegos-mini-kpi-grid">
+            <div className="juegos-mini-kpi">
+              <span>Partidas guardadas</span>
+              <strong>{resumen.total_partidas}</strong>
+            </div>
+            <div className="juegos-mini-kpi">
+              <span>Jugadores únicos</span>
+              <strong>{resumen.jugadores_unicos}</strong>
+            </div>
+            <div className="juegos-mini-kpi">
+              <span>Últimos 7 días</span>
+              <strong>{resumen.partidas_7d}</strong>
+            </div>
+            <div className="juegos-mini-kpi">
+              <span>Juegos activos</span>
+              <strong>{resumen.juegos_activos}</strong>
+            </div>
+          </div>
+
+          {porJuego.length === 0 ? (
+            <p className="stats-vacio">
+              Aún no hay partidas guardadas en la base de datos.
+            </p>
+          ) : (
+            <div className="lista-barras">
+              {porJuego.map((item) => {
+                const ancho = Math.round((item.partidas / maxPartidas) * 100);
+                return (
+                  <div key={item.juego_id} className="barra-item">
+                    <div className="barra-top">
+                      <span className="barra-nombre">
+                        {obtenerNombreJuego(item.juego_id)}
+                      </span>
+                      <span className="barra-numeros">
+                        <strong>{item.partidas}</strong>{" "}
+                        {item.partidas === 1 ? "partida" : "partidas"} ·{" "}
+                        {item.jugadores_unicos}{" "}
+                        {item.jugadores_unicos === 1 ? "jugador" : "jugadores"} ·{" "}
+                        prom. {item.promedio_puntaje.toLocaleString("es-PE")} pts
+                        · {formatearDuracion(item.promedio_tiempo_segundos)}
+                      </span>
+                    </div>
+                    <div className="barra-track">
+                      <div
+                        className="barra-fill juegos"
+                        style={{ width: `${ancho}%` }}
+                        title={`Mejor puntaje: ${item.mejor_puntaje.toLocaleString("es-PE")} pts`}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </article>
+
+        <article className="stats-panel-card">
+          <div className="panel-card-header">
+            <Trophy size={18} className="icono-morado" />
+            <h2>Mejores Marcas Globales</h2>
+          </div>
+
+          {topPuntajes.length === 0 ? (
+            <p className="stats-vacio">Sin récords registrados todavía.</p>
+          ) : (
+            <div className="stats-tabla-wrap">
+              <table className="stats-tabla">
+                <thead>
+                  <tr>
+                    <th>Jugador</th>
+                    <th>Juego</th>
+                    <th>Puntaje</th>
+                    <th>Tiempo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topPuntajes.map((marca) => (
+                    <tr key={marca.id}>
+                      <td>
+                        <div className="usuario-celda">
+                          <strong>{obtenerNombreUsuario(marca.usuario)}</strong>
+                          <span>{marca.dificultad}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <span className="badge-juego">
+                          {obtenerNombreJuego(marca.juego_id)}
+                        </span>
+                      </td>
+                      <td className="td-principal">
+                        {marca.puntaje.toLocaleString("es-PE")} pts
+                      </td>
+                      <td className="td-secundario">
+                        {formatearDuracion(marca.tiempo_segundos)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </article>
+      </section>
+    </>
+  );
 }
 
 export default function GestionEstadisticas() {
@@ -146,6 +295,7 @@ export default function GestionEstadisticas() {
     temas_populares,
     paises,
     ultimas_conexiones,
+    juegos,
   } = datos;
   const pctVerificados =
     usuarios.total > 0
@@ -161,8 +311,8 @@ export default function GestionEstadisticas() {
         <div>
           <h1 className="stats-admin-titulo">Analítica y Métricas</h1>
           <p className="stats-admin-subtitulo">
-            Actividad de estudiantes, últimas conexiones y rendimiento del contenido
-            educativo.
+            Actividad de estudiantes, juegos interactivos, últimas conexiones y
+            rendimiento del contenido educativo.
           </p>
         </div>
         <button
@@ -233,6 +383,9 @@ export default function GestionEstadisticas() {
           </div>
         </article>
       </section>
+
+      {/* ESTADÍSTICAS DE JUEGOS */}
+      <SeccionEstadisticasJuegos juegos={juegos} />
 
       {/* FILA MEDIA: CURSOS + PAÍSES */}
       <section className="stats-dos-columnas">
