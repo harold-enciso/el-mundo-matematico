@@ -1,14 +1,15 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
+
 from database import get_db
+from dependencies.auth import get_current_user, require_admin
 from models import User
 from schemas.noti_schema import NotificationCreate, NotificationResponse
 from services.noti_service import (
     create_notification_service,
-    get_notification_service,
     delete_notification_service,
+    get_notification_service,
 )
-from dependencies.auth import get_current_user, require_admin
 
 router = APIRouter(prefix="/noti", tags=["Notifications"])
 
@@ -30,10 +31,10 @@ def my_notifications(
     return get_notification_service(db, current_user)
 
 
-@router.delete(
-    "/delete/{noti_id}",
-    status_code=204,
-    dependencies=[Depends(get_current_user)],
-)
-def delete_notification(noti_id: int, db: Session = Depends(get_db)):
-    delete_notification_service(noti_id, db)
+@router.delete("/delete/{noti_id}", status_code=204)
+def delete_notification(
+    noti_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    delete_notification_service(noti_id, current_user.id, db)

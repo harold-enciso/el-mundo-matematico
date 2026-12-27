@@ -1,12 +1,14 @@
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
+
 from database import get_db
 from dependencies.auth import require_admin
 from models import User
+from schemas.users_schema import CambiarRolSchema
 from services.users_service import (
-    listar_usuarios_service,
     cambiar_rol_usuario_service,
     eliminar_usuario_service,
+    listar_usuarios_service,
 )
 
 router = APIRouter(
@@ -24,11 +26,11 @@ def obtener_usuarios(db: Session = Depends(get_db)):
 @router.put("/{usuario_id}/role", status_code=status.HTTP_200_OK)
 def cambiar_rol(
     usuario_id: int,
-    datos: dict,
+    datos: CambiarRolSchema,
     db: Session = Depends(get_db),
     current_admin: User = Depends(require_admin),
 ):
-    nuevo_rol = str(datos.get("role", "")).strip()
+    nuevo_rol = datos.role.strip()
     return cambiar_rol_usuario_service(usuario_id, nuevo_rol, current_admin.id, db)
 
 

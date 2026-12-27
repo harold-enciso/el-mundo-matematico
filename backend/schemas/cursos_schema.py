@@ -20,6 +20,12 @@ class CursoCreateSchema(BaseModel):
     orden: int | None = None
 
 
+class CursoUpdateSchema(BaseModel):
+    nombre: str | None = Field(default=None, max_length=150)
+    descripcion: str | None = None
+    icono_url: str | None = None
+
+
 class TemaCreateSchema(BaseModel):
     id: str | None = None
     curso_id: str | None = None
@@ -30,8 +36,15 @@ class TemaCreateSchema(BaseModel):
     orden: int | None = None
 
 
+class TemaUpdateSchema(BaseModel):
+    titulo: str | None = Field(default=None, max_length=200)
+    slug: str | None = Field(default=None, max_length=200)
+    descripcion: str | None = None
+    duracion_estimada: str | None = None
+
+
 class OrdenItemSchema(BaseModel):
-    id: str
+    id: str = Field(..., min_length=1)
     orden: int
 
 

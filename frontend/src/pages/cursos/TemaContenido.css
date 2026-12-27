@@ -1,4 +1,16 @@
 .tema-pagina-container {
+  --bg-tema-badge: rgba(74, 222, 128, 0.14);
+  --bg-tema-pdf: rgba(168, 85, 247, 0.16);
+  --bg-tema-pdf-hover: rgba(168, 85, 247, 0.3);
+  --bg-tema-pdf-restringido: rgba(255, 255, 255, 0.05);
+  --bg-tema-box: rgba(255, 255, 255, 0.03);
+  --bg-tema-completado: rgba(74, 222, 128, 0.16);
+  --bg-tema-completado-hover: rgba(248, 113, 113, 0.14);
+  --bg-tema-login: rgba(255, 255, 255, 0.06);
+  --bg-tema-login-hover: rgba(255, 255, 255, 0.12);
+  --bg-tema-nav: rgba(255, 255, 255, 0.03);
+  --bg-tema-nav-hover: rgba(255, 255, 255, 0.06);
+
   max-width: 860px;
   margin: 0 auto;
   padding: 30px 20px;
@@ -65,7 +77,7 @@
 }
 
 .badge-tema-completado {
-  background: rgba(74, 222, 128, 0.14);
+  background-color: var(--bg-tema-badge);
   color: #4ade80;
   border: 1px solid rgba(74, 222, 128, 0.35);
   padding: 5px 12px;
@@ -78,7 +90,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: rgba(168, 85, 247, 0.16);
+  background-color: var(--bg-tema-pdf);
   color: #e9d5ff;
   border: 1px solid rgba(168, 85, 247, 0.42);
   padding: 6px 13px;
@@ -86,17 +98,17 @@
   font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .btn-exportar-pdf.restringido {
-  background: rgba(255, 255, 255, 0.05);
+  background-color: var(--bg-tema-pdf-restringido);
   color: #cbd5e1;
   border-color: rgba(255, 255, 255, 0.18);
 }
 
 .btn-exportar-pdf:hover:not(:disabled) {
-  background: rgba(168, 85, 247, 0.3);
+  background-color: var(--bg-tema-pdf-hover);
   border-color: #a855f7;
   color: #ffffff;
 }
@@ -127,7 +139,7 @@
 }
 
 .leccion-completar-box {
-  background: rgba(255, 255, 255, 0.03);
+  background-color: var(--bg-tema-box);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
   padding: 20px 24px;
@@ -156,7 +168,7 @@
 }
 
 .btn-completar-tema {
-  background: #a855f7;
+  background-color: #a855f7;
   color: #ffffff;
   border: 1px solid transparent;
   padding: 11px 20px;
@@ -166,16 +178,16 @@
   cursor: pointer;
   white-space: nowrap;
   min-width: 195px;
-  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
 }
 
 .btn-completar-tema:hover:not(:disabled) {
-  background: #9333ea;
+  background-color: #9333ea;
   transform: translateY(-1px);
 }
 
 .btn-completar-tema.completado {
-  background: rgba(74, 222, 128, 0.16);
+  background-color: var(--bg-tema-completado);
   color: #4ade80;
   border-color: rgba(74, 222, 128, 0.45);
 }
@@ -185,7 +197,7 @@
 }
 
 .btn-completar-tema.completado:hover:not(:disabled) {
-  background: rgba(248, 113, 113, 0.14);
+  background-color: var(--bg-tema-completado-hover);
   color: #f87171;
   border-color: rgba(248, 113, 113, 0.45);
 }
@@ -212,7 +224,7 @@
 }
 
 .btn-leccion-register {
-  background: #22c55e;
+  background-color: #22c55e;
   color: #052e16;
   padding: 10px 16px;
   border-radius: 8px;
@@ -220,16 +232,16 @@
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
-  transition: background 0.2s ease, transform 0.15s ease;
+  transition: background-color 0.2s ease, transform 0.15s ease;
 }
 
 .btn-leccion-register:hover {
-  background: #16a34a;
+  background-color: #16a34a;
   transform: translateY(-1px);
 }
 
 .btn-leccion-login {
-  background: rgba(255, 255, 255, 0.06);
+  background-color: var(--bg-tema-login);
   color: #f8fafc;
   border: 1px solid rgba(255, 255, 255, 0.16);
   padding: 10px 16px;
@@ -238,11 +250,11 @@
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
-  transition: background 0.2s ease, border-color 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .btn-leccion-login:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background-color: var(--bg-tema-login-hover);
   border-color: rgba(168, 85, 247, 0.5);
 }
 
@@ -253,7 +265,7 @@
 }
 
 .btn-nav-tema {
-  background: rgba(255, 255, 255, 0.03);
+  background-color: var(--bg-tema-nav);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 10px;
   padding: 14px 18px;
@@ -261,11 +273,11 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  transition: border-color 0.2s ease, background 0.2s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .btn-nav-tema:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background-color: var(--bg-tema-nav-hover);
   border-color: rgba(168, 85, 247, 0.5);
 }
 
@@ -286,6 +298,19 @@
   font-size: 0.95rem;
   font-weight: 600;
   color: #f8fafc;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-volver-curso,
+  .btn-exportar-pdf,
+  .girando-pdf,
+  .btn-completar-tema,
+  .btn-leccion-register,
+  .btn-leccion-login,
+  .btn-nav-tema {
+    animation: none;
+    transition: none;
+  }
 }
 
 @media (max-width: 640px) {

@@ -1,4 +1,18 @@
 .catalogo-container {
+  --bg-cat-input: rgba(255, 255, 255, 0.05);
+  --bg-cat-input-focus: rgba(255, 255, 255, 0.08);
+  --bg-cat-limpiar: rgba(255, 255, 255, 0.08);
+  --bg-cat-limpiar-hover: rgba(168, 85, 247, 0.35);
+  --bg-cat-pill: rgba(255, 255, 255, 0.04);
+  --bg-cat-card: rgba(255, 255, 255, 0.03);
+  --bg-cat-icono: rgba(168, 85, 247, 0.15);
+  --bg-cat-badge-comp: rgba(34, 197, 94, 0.14);
+  --bg-cat-match: rgba(168, 85, 247, 0.1);
+  --bg-cat-tema-link: rgba(15, 10, 31, 0.65);
+  --bg-cat-tema-link-hover: rgba(168, 85, 247, 0.22);
+  --bg-cat-tema-check: rgba(34, 197, 94, 0.15);
+  --bg-cat-vacio: rgba(255, 255, 255, 0.02);
+
   max-width: 1100px;
   margin: 0 auto;
   padding: 40px 20px;
@@ -54,11 +68,11 @@
   padding: 12px 40px 12px 42px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.05);
+  background-color: var(--bg-cat-input);
   color: #f8fafc;
   font-size: 0.95rem;
   outline: none;
-  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .catalogo-buscador-input::placeholder {
@@ -67,7 +81,7 @@
 
 .catalogo-buscador-input:focus {
   border-color: #a855f7;
-  background: rgba(255, 255, 255, 0.08);
+  background-color: var(--bg-cat-input-focus);
   box-shadow: 0 0 0 3px rgba(168, 85, 247, 0.2);
 }
 
@@ -76,7 +90,7 @@
   right: 10px;
   top: 50%;
   transform: translateY(-50%);
-  background: rgba(255, 255, 255, 0.08);
+  background-color: var(--bg-cat-limpiar);
   border: none;
   color: #cbd5e1;
   width: 26px;
@@ -86,11 +100,11 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .catalogo-buscador-limpiar:hover {
-  background: rgba(168, 85, 247, 0.35);
+  background-color: var(--bg-cat-limpiar-hover);
   color: #ffffff;
 }
 
@@ -108,12 +122,12 @@
   padding: 9px 14px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
+  background-color: var(--bg-cat-pill);
   color: #cbd5e1;
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .filtro-pill:hover {
@@ -122,7 +136,7 @@
 }
 
 .filtro-pill.activo {
-  background: #a855f7;
+  background-color: #a855f7;
   border-color: #a855f7;
   color: #ffffff;
   box-shadow: 0 4px 14px rgba(168, 85, 247, 0.35);
@@ -161,7 +175,7 @@
 }
 
 .curso-card {
-  background: rgba(255, 255, 255, 0.03);
+  background-color: var(--bg-cat-card);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
   padding: 24px;
@@ -190,7 +204,7 @@
   justify-content: center;
   padding: 10px;
   border-radius: 12px;
-  background: rgba(168, 85, 247, 0.15);
+  background-color: var(--bg-cat-icono);
   border: 1px solid rgba(168, 85, 247, 0.28);
   color: #c084fc;
   font-size: 1.5rem;
@@ -212,7 +226,7 @@
   font-size: 0.75rem;
   font-weight: 700;
   color: #4ade80;
-  background: rgba(34, 197, 94, 0.14);
+  background-color: var(--bg-cat-badge-comp);
   border: 1px solid rgba(74, 222, 128, 0.3);
   padding: 3px 9px;
   border-radius: 999px;
@@ -231,7 +245,7 @@
   margin-bottom: 16px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: rgba(168, 85, 247, 0.1);
+  background-color: var(--bg-cat-match);
   border: 1px solid rgba(168, 85, 247, 0.25);
 }
 
@@ -258,16 +272,16 @@
   gap: 8px;
   padding: 8px 10px;
   border-radius: 7px;
-  background: rgba(15, 10, 31, 0.65);
+  background-color: var(--bg-cat-tema-link);
   border: 1px solid rgba(168, 85, 247, 0.25);
   color: #f3e8ff;
   text-decoration: none;
   font-size: 0.84rem;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .curso-tema-item-link:hover {
-  background: rgba(168, 85, 247, 0.22);
+  background-color: var(--bg-cat-tema-link-hover);
   border-color: #a855f7;
 }
 
@@ -279,7 +293,7 @@
   font-size: 0.72rem;
   font-weight: 700;
   color: #4ade80;
-  background: rgba(34, 197, 94, 0.15);
+  background-color: var(--bg-cat-tema-check);
   padding: 2px 7px;
   border-radius: 999px;
   flex-shrink: 0;
@@ -306,7 +320,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #4702b6;
+  background-color: #4702b6;
   color: #ffffff;
   padding: 8px 16px;
   border-radius: 6px;
@@ -315,11 +329,11 @@
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s ease;
+  transition: background-color 0.2s ease;
 }
 
 .curso-btn-explorar:hover {
-  background: #4702b6;
+  background-color: #5b11d4;
 }
 
 /* Estado vacío */
@@ -327,7 +341,7 @@
   text-align: center;
   padding: 56px 20px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.02);
+  background-color: var(--bg-cat-vacio);
   border: 1px dashed rgba(255, 255, 255, 0.14);
   color: #cbd5e1;
 }
@@ -347,4 +361,16 @@
   margin: 0 0 18px 0;
   color: #94a3b8;
   font-size: 0.92rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalogo-buscador-input,
+  .catalogo-buscador-limpiar,
+  .filtro-pill,
+  .curso-card,
+  .curso-tema-item-link,
+  .curso-btn-explorar {
+    animation: none;
+    transition: none;
+  }
 }

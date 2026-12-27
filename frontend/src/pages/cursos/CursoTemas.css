@@ -1,4 +1,18 @@
 .curso-temas-container {
+  --bg-curso-banner: rgba(255, 255, 255, 0.02);
+  --bg-curso-icono: rgba(168, 85, 247, 0.12);
+  --bg-curso-badge: rgba(168, 85, 247, 0.15);
+  --bg-curso-pdf: rgba(168, 85, 247, 0.18);
+  --bg-curso-pdf-hover: rgba(168, 85, 247, 0.32);
+  --bg-curso-tema-card: rgba(255, 255, 255, 0.03);
+  --bg-curso-tema-card-hover: rgba(255, 255, 255, 0.05);
+  --bg-curso-tema-num: rgba(168, 85, 247, 0.1);
+  --bg-curso-tema-num-comp: rgba(74, 222, 128, 0.16);
+  --bg-curso-progreso: rgba(255, 255, 255, 0.08);
+  --bg-curso-check: rgba(74, 222, 128, 0.12);
+  --bg-curso-repasar: rgba(74, 222, 128, 0.16);
+  --bg-curso-repasar-hover: rgba(74, 222, 128, 0.25);
+
   max-width: 900px;
   margin: 0 auto;
   padding: 30px 20px;
@@ -23,7 +37,7 @@
 }
 
 .curso-header-banner {
-  background: rgba(255, 255, 255, 0.02);
+  background-color: var(--bg-curso-banner);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
   padding: 28px;
@@ -45,7 +59,7 @@
   align-items: center;
   justify-content: center;
   color: #c084fc;
-  background: rgba(168, 85, 247, 0.12);
+  background-color: var(--bg-curso-icono);
   border: 1px solid rgba(168, 85, 247, 0.28);
   padding: 12px;
   border-radius: 12px;
@@ -74,7 +88,7 @@
 }
 
 .curso-header-badge {
-  background: rgba(168, 85, 247, 0.15);
+  background-color: var(--bg-curso-badge);
   color: #c084fc;
   border: 1px solid rgba(168, 85, 247, 0.3);
   padding: 6px 12px;
@@ -88,7 +102,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  background: rgba(168, 85, 247, 0.18);
+  background-color: var(--bg-curso-pdf);
   color: #e9d5ff;
   border: 1px solid rgba(168, 85, 247, 0.45);
   padding: 8px 14px;
@@ -97,11 +111,11 @@
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .btn-exportar-curso-pdf:hover:not(:disabled) {
-  background: rgba(168, 85, 247, 0.32);
+  background-color: var(--bg-curso-pdf-hover);
   border-color: #a855f7;
   color: #ffffff;
 }
@@ -134,18 +148,18 @@
 }
 
 .tema-item-card {
-  background: rgba(255, 255, 255, 0.03);
+  background-color: var(--bg-curso-tema-card);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
   padding: 20px;
   display: flex;
   align-items: center;
   gap: 20px;
-  transition: background 0.2s ease, border-color 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .tema-item-card:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background-color: var(--bg-curso-tema-card-hover);
   border-color: rgba(255, 255, 255, 0.18);
 }
 
@@ -156,7 +170,7 @@
   font-size: 1.2rem;
   font-weight: 700;
   color: #a855f7;
-  background: rgba(168, 85, 247, 0.1);
+  background-color: var(--bg-curso-tema-num);
   padding: 8px 12px;
   border-radius: 8px;
 }
@@ -186,18 +200,18 @@
 }
 
 .btn-iniciar-leccion {
-  background: #4ade80;
+  background-color: #4ade80;
   color: #0f172a;
   padding: 8px 18px;
   border-radius: 6px;
   text-decoration: none;
   font-size: 0.88rem;
   font-weight: 700;
-  transition: background 0.2s ease;
+  transition: background-color 0.2s ease;
 }
 
 .btn-iniciar-leccion:hover {
-  background: #22c55e;
+  background-color: #22c55e;
 }
 
 .curso-no-encontrado-box {
@@ -241,7 +255,7 @@
 .curso-progreso-barra {
   width: 100%;
   height: 8px;
-  background: rgba(255, 255, 255, 0.08);
+  background-color: var(--bg-curso-progreso);
   border-radius: 99px;
   overflow: hidden;
 }
@@ -259,7 +273,7 @@
 }
 
 .tema-numero.completado {
-  background: rgba(74, 222, 128, 0.16);
+  background-color: var(--bg-curso-tema-num-comp);
   color: #4ade80;
 }
 
@@ -274,19 +288,30 @@
   font-size: 0.74rem;
   font-weight: 700;
   color: #4ade80;
-  background: rgba(74, 222, 128, 0.12);
+  background-color: var(--bg-curso-check);
   padding: 2px 8px;
   border-radius: 12px;
 }
 
 .btn-iniciar-leccion.repasar {
-  background: rgba(74, 222, 128, 0.16);
+  background-color: var(--bg-curso-repasar);
   color: #4ade80;
   border: 1px solid rgba(74, 222, 128, 0.4);
 }
 
 .btn-iniciar-leccion.repasar:hover {
-  background: rgba(74, 222, 128, 0.25);
+  background-color: var(--bg-curso-repasar-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-exportar-curso-pdf,
+  .girando-icono,
+  .tema-item-card,
+  .btn-iniciar-leccion,
+  .curso-progreso-relleno {
+    animation: none;
+    transition: none;
+  }
 }
 
 @media (max-width: 640px) {
